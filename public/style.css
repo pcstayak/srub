@@ -75,6 +75,14 @@ footer{display:flex;justify-content:space-between;color:var(--muted);border-top:
 .tile.selectable{cursor:grab;touch-action:none}.tile.selectable:active{cursor:grabbing}
 .tile.placeable::before{background:#8f815f}.tile.placeable .tile-surface{background:#faf2db3b}
 .tile.selectable .tile-surface{background:#b5b58c2e}
+/* A warm, inset hex glow stays underneath buildings, pawns and route history.
+   Both available movers glow; during construction only the acting pawn does. */
+.tile.actionable-pawn::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;clip-path:inherit;background:radial-gradient(ellipse at center,#ffeab500 22%,#ffe4a66b 62%,#ffdc8bde 100%);opacity:.82;animation:pawn-ready-glow 2.4s ease-in-out infinite}
+.tile.actionable-pawn:not(.selected):not(.moving-figure)::before{background:#9b7439}
+.tile.actionable-pawn.dragging-source::after{opacity:0;animation:none}
+@keyframes pawn-ready-glow{0%,100%{opacity:.48}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.tile.actionable-pawn::after{animation:none;opacity:.82}.tile.actionable-pawn.dragging-source::after{opacity:0}}
+
 .tile.legal::before,.tile.drag-legal::before{background:#4c7049}
 .tile.legal .tile-surface,.tile.drag-legal .tile-surface{background:#a4bd8273}
 .tile.winning::before{background:#9b681b}.tile.winning .tile-surface{background:#eec573a1}

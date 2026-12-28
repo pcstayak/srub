@@ -1,7 +1,11 @@
-# Srub / Сруб — v0.6.5
+# Srub / Сруб — v0.6.6
 
 An original, small Russian/English 1v1 strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The base mechanics are unchanged; v0.6 revises Оберег and adds a full room lifecycle.
+
+## Actionable pawn highlights (v0.6.6)
+
+A subtle pulsing amber glow marks the current player’s pawns with legal moves, then follows the acting pawn through construction or ability use. The glow is hidden while requests are pending, during placement, on the remote opponent’s turn, and after game over. Reduced-motion preferences retain a static highlight. No rules change.
 
 ## Languages
 

@@ -5,6 +5,7 @@ import {createLobby,joinLobby,advanceRoom,roomAction} from './room-flow.js';
 import {routeMarkers,routeEdges} from './art/route-markers.js';
 import {translate,normalizeLocale,LOCALE_KEY} from './i18n.js';
 import {createMovePreview,moveDisplayState} from './ui/move-preview.js';
+import {actionablePawnTiles} from './ui/actionable-pawns.js';
 import {characterCard} from './ui/character-card.js';
 import {renderCharacterTree,graphHasCharacter} from './ui/character-tree.js';
 const DEMO=false; // Standalone demo build sets this to true.
@@ -319,18 +320,19 @@ function towerHTML(c){
   if(!c.height)return '';
   return `<img class="tower" src="${ART.building[c.roof?'roof':c.height]}" alt="" aria-hidden="true" draggable="false">`;
 }
-function tileHTML(id,c,ours,placements,moves,actions,lastMarkers,displayState){
+function tileHTML(id,c,ours,placements,moves,actions,lastMarkers,displayState,actionableTiles){
   const owner=occupiedBy(displayState,id),g=owner?CREATURES[state.players[owner.seat].god]:null;
   const canPlace=ours&&placements.includes(id);
   const selectable=ours&&state.phase==='move'&&owner?.seat===state.turn;
-  const immobile=selectable&&legalMoves(state,state.turn,owner.figure).length===0;
+  const actionable=actionableTiles.has(id);
+  const immobile=selectable&&!actionable;
   const canMove=ours&&moves.includes(id),buildAction=ours?actions.find(a=>a.target===id):null,canBuild=!!buildAction;
   const effectList=effectsAt(state,id),effect=effectList[0],powerAction=buildAction?.powerId?POWERS[buildAction.powerId]:null;
   const win=canMove&&isWinningMove(state,state.turn,figure,id);
   const selected=selectable&&owner.figure===figure;
   const markers=lastMarkers.get(id)??[],built=markers.some(m=>m.kind==='build');
   const justMoved=displayState.pendingMove?.move===id;
-  const classes=['tile',c.roof?'roofed':'',selectable?'selectable':'',immobile?'immobile':'',canPlace?'placeable':'',canMove?'legal':'',canBuild?'buildable':'',win?'winning':'',selected?'selected':'',justMoved?'moving-figure':'',built?'last-build':'',effect?'effect-'+effect.kind:'',powerAction?'power-target':''].filter(Boolean).join(' ');
+  const classes=['tile',c.roof?'roofed':'',selectable?'selectable':'',actionable?'actionable-pawn':'',immobile?'immobile':'',canPlace?'placeable':'',canMove?'legal':'',canBuild?'buildable':'',win?'winning':'',selected?'selected':'',justMoved?'moving-figure':'',built?'last-build':'',effect?'effect-'+effect.kind:'',powerAction?'power-target':''].filter(Boolean).join(' ');
   const label=[t(buildingLabel(c)),g?t(g.name)+' '+(owner.figure+1):'',canPlace?t('Поставить духа'):'',selectable?(immobile?t('Дух не может перейти'):t('Выбрать духа')):'',canMove?(win?t('Вселиться — победа'):t('Можно перейти')):'',canBuild?(powerAction?t(powerAction.actionLabel):t(constructionLabel(c))):'',...effectList.map(e=>t(e.label)),built?t('Последнее действие строительства'):''].filter(Boolean).join(', ');
   const actionIcon=canPlace?'＋':canBuild?(powerAction?powerAction.icon:c.height===3?'×':c.height===2?'⌂':'+'):canMove?(win?'★':'•'):'';
   return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${label}" ${!canPlace&&!selectable&&!canMove&&!canBuild?'aria-disabled="true"':''}><span class="tile-surface"></span>${towerHTML(c)}${effect?.kind==='windfall'?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color}"><img src="${ART.pawn[state.players[owner.seat].god]}" alt="" draggable="false"></span>`:''}${actionIcon?`<span class="action-marker ${canMove?'move-marker-v3':''}">${actionIcon}</span>`:''}${effect?.kind==='ward'?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(marker=>`<img class="last-mark last-mark-${marker.kind}" src="${ART.lastAction[marker.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
@@ -342,6 +344,7 @@ function renderGame(){
   const placements=canAct?legalPlacements(state):[];
   const moves=canAct&&figure!==null&&state.phase==='move'?legalMoves(state,state.turn,figure):[];
   const allActions=canAct?legalBuilds(state):[];
+  const actionableTiles=actionablePawnTiles(state,canAct,allActions);
   const info=powerInfo(state,state.turn),power=info?.power;
   const hasPower=allActions.some(a=>a.powerId===power?.id);
   if(!hasPower&&!pending)powerMode=false;
@@ -363,7 +366,7 @@ function renderGame(){
   const powerControls=ours&&state.phase==='build'?`<div class="power-controls" aria-label="${t('Вид строительства')}"><button id="normalMode" class="mode-button ${!powerMode?'mode-active':''}" aria-pressed="${!powerMode}" ${pending?'disabled':''}>${t('Строительство')}</button><button id="powerMode" class="mode-button ${powerMode?'mode-active power-active':''}" aria-pressed="${powerMode}" ${!hasPower||pending?'disabled':''}>${power.icon} ${t(power.name)} <span class="mode-charges">${charges(info)}</span></button></div>`:'';
   app.innerHTML=`<section class="game"><div class="game-top"><div><span class="game-kicker">${state.status==='placing'?t('Расстановка духов'):state.status==='ended'?t('Партия завершена'):t('Ход ')+state.turnNumber}</span></div><div class="game-meta"><span><span class="status-dot ${connection==='offline'?'offline':''}"></span>${local?t('Локально'):connection==='offline'?t('Нет связи'):t('Онлайн')}</span>${!local?`<span class="code-chip">${esc(session.code)}</span>`:''}<button class="quiet danger" id="resign" ${pending?'disabled':''}>${t('Сдаться')}</button></div></div>
   <div class="layout">
-    <div class="board-wrap ${pending?'busy':''}"><div class="mobile-turn"><b>${esc(heading)}</b><span class="${error&&!status?'move-error':''}">${esc(status||t(error)||instruction)}</span></div><div class="board-stage"><div class="board" aria-label="${t('Игровое поле')}">${Object.entries(state.board).map(([id,c])=>tileHTML(id,c,canAct,placements,moves,actions,lastMarkers,displayState)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div></div></div>${powerControls}</div>
+    <div class="board-wrap ${pending?'busy':''}"><div class="mobile-turn"><b>${esc(heading)}</b><span class="${error&&!status?'move-error':''}">${esc(status||t(error)||instruction)}</span></div><div class="board-stage"><div class="board" aria-label="${t('Игровое поле')}">${Object.entries(state.board).map(([id,c])=>tileHTML(id,c,canAct,placements,moves,actions,lastMarkers,displayState,actionableTiles)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div></div></div>${powerControls}</div>
     <aside class="sidebar">${state.players.map(makePlayer).join('')}<div class="control"><h3 class="${state.status==='ended'?'finished':''}">${esc(heading)}</h3><p>${esc(instruction)}</p>${progress}${status?`<p class="status-line" role="status">${esc(status)}</p>`:''}${error?`<p class="error" role="alert">${esc(t(error))}</p>`:''}</div>
     <div class="power player-ability"><div class="ability-title"><b>${displayInfo.power.icon} ${t(displayInfo.power.name)}</b><span>${charges(displayInfo)}</span></div><p>${t(displayInfo.power.description)}</p></div><div class="power"><b>${t('Победа — готовая изба')}</b><p>${t('Вселитесь в готовую избу (уровень 3), перейдя в неё со второго яруса. Постройки общие.')}</p></div>${lastText?`<div class="turn-note">${state.pendingMove?t('Текущий ход'):t('Последний ход')}: ${lastText}</div>`:''}</aside>
   </div></section>`;
