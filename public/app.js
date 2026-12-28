@@ -14,6 +14,7 @@ import {createBoardFocus} from './ui/board-focus.js';
 import {createHoverCard} from './ui/hover-card.js';
 import {pawnEffectsAt,playerEffectsAt,pawnUnavailable} from './ui/pawn-status.js';
 import {announcementSnapshot,announcementEvents,placementAnnouncement,turnAnnouncement,turnHaptic,createAnnouncements} from './ui/match-announcements.js';
+import {matchStatus,resultPresentation} from './ui/match-status.js';
 import {pawnTurnControlModel} from './ui/pawn-turn-controls.js';
 import {characterCard} from './ui/character-card.js';
 import {renderCharacterTree,graphHasCharacter,waterBalance} from './ui/character-tree.js';
@@ -63,7 +64,7 @@ let name='', secondName='', codeInput=invite,capacity=2;
 let session=null, room=null, state=null, revision=0, local=false, figure=null, selectedToken=null, pending=false, error='', timer=null, countdownTimer=null, serverOffset=0, connection='online', epoch=0, treeSeat=null, cardId=null;
 const SESSION_KEY='srub-v6-session';
 let restoreState=null,movePreview=null,tokenHint=null,inventoryKey=null,inventoryLayouts=[null,null];
-let announcementState=null,devMenuOpen=false;
+let announcementState=null,devMenuOpen=false,resultAnimationKey=null;
 const remoteMotion=createRemoteMotion(matchRoot);
 const announcements=createAnnouncements(matchRoot,document,event=>{
   if(event.kind==='start')return t('Игра началась');
@@ -77,7 +78,7 @@ const announcements=createAnnouncements(matchRoot,document,event=>{
 function syncAnnouncements(){
   const snapshot=announcementSnapshot(room,epoch),events=announcementEvents(announcementState,snapshot);
   announcementState=snapshot;
-  if(!snapshot||!['game','results'].includes(snapshot.phase))announcements.clear();
+  if(!snapshot||snapshot.phase!=='game')announcements.clear();
   else {if(!local)turnHaptic(events,session?.seat);announcements.show(events);}
 }
 function storeSession(){try{if(session)localStorage.setItem(SESSION_KEY,JSON.stringify(session));else localStorage.removeItem(SESSION_KEY);}catch{}}
@@ -166,20 +167,34 @@ function startCountdown(){
     else if(!pending)poll();
   },100);
 }
-const reasons={height:'Дух вселился в готовую избу.',blocked:'Остался последний игрок с допустимыми ходами.',resign:'Остался последний игрок.'};
-function renderResults(){
-  const winner=room.result.winner,player=room.players[winner];
-  app.innerHTML=`<section class="room-page">${roomToolbar()}<div class="results-heading"><img src="${ART.pawn[player.god]}" alt=""><div><h2>${esc(player.name)}${t(' — победа!')}</h2><p>${t(reasons[room.result.reason])}</p></div></div>
-  <div class="room-layout"><section class="lobby-panel"><h3>${t('Итоги партии')}</h3><div class="stats-grid">${displayOrder().map(i=>{
-    const p=room.players[i],a=room.result.stats[i];return `<article class="result-player ${i===winner?'victor':''}"><div class="result-portrait"><img src="${ART.pawn[p.god]}" alt=""><div><b>${esc(p.name)}</b><span>${t(CREATURES[p.god].name)}</span></div></div><dl><div><dt>${t('Переходы')}</dt><dd>${a.moves}</dd></div><div><dt>${t('Строительство')}</dt><dd>${a.builds}</dd></div><div><dt>${t('Способности')}</dt><dd>${a.powers}</dd></div><div><dt>${t('Победы в комнате')}</dt><dd>${room.score[i]}</dd></div><div><dt>${t('Поражения в комнате')}</dt><dd>${room.score.reduce((n,x,j)=>n+(j===i?0:x),0)}</dd></div></dl></article>`;
-  }).join('')}</div>${room.progression?`<div class="result-reward"><b>${esc(player.name)} · +1 ${t(WATER_LABELS[progressionNode(player.god)?.affinity])}</b>${waterBalance(room.players[session.seat].water,locale)}</div>`:`<p class="subtle">${t('Пробные партии не дают воду.')}</p>`}
-  <div class="button-row">${(local?displayOrder():[session.seat]).map(i=>`<button class="secondary" data-tree="${i}">${local?t('Древо: ')+esc(room.players[i].name):t('Моё древо персонажей')}</button>`).join('')}</div></section>
-  <aside class="lobby-panel"><h3>${t('Реванш')}</h3><p class="subtle">${t('Все игроки должны согласиться. Затем снова выберите персонажей.')}</p>${displayOrder().map(i=>{const p=room.players[i];return `<div class="vote-row"><span>${esc(p.name)}</span><b>${p.rematch?t('Согласен ✓'):t('Ожидает')}</b></div>`}).join('')}
-  ${(local?displayOrder():[session.seat]).map(i=>`<button class="${room.players[i].rematch?'secondary':'primary'} full vote-button" data-vote="${i}" ${pending?'disabled':''}>${room.players[i].rematch?t('Отменить голос'): t('Реванш')}${local?' · '+esc(room.players[i].name):''}</button>`).join('')}</aside></div>
-  ${connectionText()?'<p class="status-line">'+esc(connectionText())+'</p>':''}${error?'<p role="alert" class="error">'+esc(t(error))+'</p>':''}</section>`;
-  bindRoomToolbar();
-  for(const b of app.querySelectorAll('[data-vote]'))b.onclick=()=>{const seat=Number(b.dataset.vote);submit('rematch',{value:!room.players[seat].rematch},seat);};
-  bindTreeLinks();
+function matchStatusLine(displayState){
+  const status=matchStatus(displayState,t);
+  return `<div class="match-status-line" role="status" aria-live="polite"><span class="match-status-stage">${esc(status.stage)}</span>${status.name?`<div class="match-status-action"><strong title="${esc(status.name)}">${esc(status.name)}</strong><span aria-hidden="true">·</span><span>${esc(status.action)}</span></div>`:''}</div>`;
+}
+function winnerOverlay(animate){
+  const result=resultPresentation(room,session?.seat,local,t),player=result.player;
+  const affinity=progressionNode(player.god)?.affinity;
+  const reward=room.progression&&room.result.winner===session?.seat&&affinity;
+  return `<div class="winner-overlay ${animate?'celebrate':''}" role="dialog" aria-modal="true" aria-labelledby="winnerTitle">
+    <div class="winner-leaves" aria-hidden="true">${Array.from({length:8},(_,i)=>`<i class="victory-leaf" style="--leaf:${i}"></i>`).join('')}</div>
+    <div class="winner-panel">
+      <div class="winner-medallion"><img src="${ART.avatar[player.god]??ART.portrait[player.god]}" alt=""></div>
+      <h2 id="winnerTitle" tabindex="-1">${esc(result.title)}</h2>
+      ${reward?`<div class="winner-reward"><i class="water-drop ${affinity}" aria-hidden="true"></i><span>+1 ${esc(t(WATER_LABELS[affinity]))}</span></div>`:''}
+      <div class="winner-actions"><button id="rematch" class="primary" ${pending?'disabled':''} ${local?'':`aria-pressed="${result.voted}"`}>${esc(result.button)}</button><button id="exit" class="secondary" ${pending?'disabled':''}>${t('Выйти')}</button></div>
+      ${local?'':`<p class="winner-votes" role="status">${t('Реванш')}: ${result.votes}/${result.total}</p>`}
+      ${connectionText()?`<p class="winner-message">${esc(connectionText())}</p>`:''}
+      ${error?`<p class="winner-message error" role="alert">${esc(t(error))}</p>`:''}
+    </div>
+  </div>`;
+}
+async function requestRematch(){
+  if(pending||room?.phase!=='results')return;
+  if(!local){await submit('rematch',{value:!room.players[session.seat].rematch});return;}
+  // One device represents all seats; a single rematch button is sufficient.
+  for(let seat=0;room?.phase==='results'&&seat<room.players.length;seat++){
+    if(!room.players[seat].rematch&&!await submit('rematch',{value:true},seat))break;
+  }
 }
 function focusView(id){$(id)?.focus();}
 function bindTreeLinks(){
@@ -479,7 +494,7 @@ function matchPlayer(p,i,inventory,options,position,displayState=state){
 }
 function matchOpponents(seats){
   return `<div class="opponent-row">${seats.map(i=>{
-    const p=state.players[i],g=CREATURES[p.god],active=state.turn===i;
+    const p=state.players[i],g=CREATURES[p.god],active=['placing','playing'].includes(state.status)&&state.turn===i;
     return `<button class="opponent-tablet material-${i} ${active?'active':''} ${state.eliminated?.includes(i)?'eliminated':''}" data-hover-card="faction" data-hover-seat="${i}" aria-label="${esc(p.name+' · '+t(g.name)+(active?' · '+t('Сейчас ходит'):''))}"><span class="match-avatar"><img src="${ART.avatar[p.god]??ART.portrait[p.god]}" alt="">${seatBadge(state,i)}</span><span class="match-identity"><b>${esc(p.name)}</b><small>${esc(t(g.name))}</small></span></button>`;
   }).join('')}</div>`;
 }
@@ -569,10 +584,21 @@ function renderGame(){
   const displayLast=displayState.pendingMove??displayState.last;
   const lastMarkers=routeMarkers(displayLast),edges=routeEdges(displayLast);
   const {ownSeat:bottomSeat,opponents}=matchPerspective(state,session?.seat,local);
+  const ended=room.phase==='results',resultKey=epoch+':'+room.matchNumber;
+  const celebrate=ended&&resultAnimationKey!==resultKey;
+  if(ended)resultAnimationKey=resultKey;
+  const oldFocus=ended?document.activeElement?.id:null;
   app.innerHTML=`<section class="game board-first-game">
-  <div class="match-table board-wrap ${pending?'busy':''}"><div class="board-stage">${matchOpponents(opponents)}
+  <div class="match-table board-wrap ${pending?'busy':''}"><div class="board-stage">${matchOpponents(opponents)}${matchStatusLine(displayState)}
     <div class="board" aria-label="${t('Игровое поле')}">${Object.entries(displayState.board).map(([id,c])=>tileHTML(id,c,canAct,model,lastMarkers,displayState,actionableTiles)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div>${pawnTurnControls(state,displayState,bottomSeat,canAct,room.history?.length??0)}</div>
-    ${matchPlayer(state.players[bottomSeat],bottomSeat,inventories[bottomSeat],options,'bottom',displayState)}${error?`<div class="board-error" role="alert">${esc(t(error))}</div>`:''}</div></div></section>`;
+    ${matchPlayer(state.players[bottomSeat],bottomSeat,inventories[bottomSeat],options,'bottom',displayState)}${!ended&&error?`<div class="board-error" role="alert">${esc(t(error))}</div>`:''}${ended?winnerOverlay(celebrate):''}</div></div></section>`;
+  if(ended){
+    for(const el of app.querySelectorAll('.board,.opponent-row,.match-player'))el.inert=true;
+    bind('rematch','click',requestRematch);bind('exit','click',exitRoom);
+    if(celebrate)focusView('winnerTitle');
+    else if(oldFocus==='rematch'||oldFocus==='exit')focusView(oldFocus);
+    return;
+  }
   for(const tile of app.querySelectorAll('[data-cell]')){
     const id=tile.dataset.cell,owner=controlledAt(state,id);
     tile.onclick=()=>{
@@ -618,7 +644,7 @@ bind('closeMatchSettings','click',()=>$('matchSettingsDialog').close());
 bind('matchFullscreen','click',()=>{if(room?.phase!=='game')return;$('matchSettingsDialog').close();clearDrag();void boardFocus.toggle();});
 bind('matchRules','click',()=>{$('matchSettingsDialog').close();dlg.showModal();});
 bind('resign','click',()=>{if(room?.phase==='game'&&!pending){$('matchSettingsDialog').close();$('resignDialog').showModal();}});
-function render(){remoteMotion.clear();renderRulesPowers(local?Object.keys(CREATURES):(room?availableCharacters(room,session?.seat):STARTER_IDS));hoverCard.reset();clearDrag();clearInterval(countdownTimer);if(room?.phase!=='game'){boardFocus.leaveMatch();for(const id of ['abilityDialog','resignDialog','matchSettingsDialog'])if($(id)?.open)$(id).close();if(app.querySelector('.board-first-game')&&dlg.open)dlg.close();}if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(['lobby','results'].includes(room.phase)&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(room.phase==='results')renderResults();else if(room.phase==='game')renderGame();else renderRoomLobby();syncAnnouncements();}
+function render(){remoteMotion.clear();renderRulesPowers(local?Object.keys(CREATURES):(room?availableCharacters(room,session?.seat):STARTER_IDS));hoverCard.reset();clearDrag();clearInterval(countdownTimer);if(room?.phase!=='game'){if(room?.phase!=='results')boardFocus.leaveMatch();for(const id of ['abilityDialog','resignDialog','matchSettingsDialog'])if($(id)?.open)$(id).close();if(app.querySelector('.board-first-game')&&dlg.open)dlg.close();}if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(room.phase==='lobby'&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(['game','results'].includes(room.phase))renderGame();else renderRoomLobby();syncAnnouncements();}
 bind('cancelResign','click',()=>$('resignDialog').close());
 bind('confirmResign','click',()=>{const d=$('resignDialog');d.close();if(room?.phase==='game'&&!pending)void submit('resign');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&!local)poll();else clearTimeout(timer);});
