@@ -1,0 +1,75 @@
+// Room lifecycle is separate from the board engine. Serializable, server authoritative,
+// and shared with the local practice mode. Progression can supply individual arsenals later.
+import {STARTER_CREATURES,CREATURES} from './creatures/catalog.js';
+import {newGame,applyPlacement,applyMove,applyBuild,applyResignation} from './rules.js';
+export const COUNTDOWN_MS=3000;
+const player=name=>({name,god:null,unlocked:[...STARTER_CREATURES],ready:false,rematch:false});
+const counters=()=>({moves:0,builds:0,powers:0});
+export function createLobby(name,startSeat=0){
+  return {phase:'lobby',players:[player(name)],game:null,matchNumber:1,nextStartSeat:startSeat,countdownEndsAt:null,score:[0,0],stats:[counters(),counters()],result:null,closedBy:null};
+}
+export function joinLobby(flow,name){
+  if(flow.phase!=='lobby'||flow.players.length!==1)throw Error('В комнате уже два игрока или она закрыта.');
+  return {...flow,players:[...flow.players,player(name)]};
+}
+// Resolve the shared timestamp without a background timer or extra datastore write.
+// Every client sees the same starting board. The first action persists the promoted phase.
+export function advanceRoom(flow,now=Date.now()){
+  if(flow.phase!=='countdown'||now<flow.countdownEndsAt)return flow;
+  return {...flow,phase:'game',countdownEndsAt:null,game:newGame(flow.players.map(({name,god})=>({name,god})),flow.nextStartSeat)};
+}
+export function roomAction(flow,seat,op,data={},now=Date.now()){
+  flow=advanceRoom(flow,now);
+  if(!flow.players[seat])throw Error('Неизвестный участник.');
+  if(flow.phase==='closed')throw Error('Комната закрыта.');
+  const next=structuredClone(flow),p=next.players[seat],other=next.players[1-seat];
+  if(op==='leave'){
+    if(next.phase==='game')throw Error('Сначала завершите партию.');
+    next.phase='closed';next.closedBy=seat;return next;
+  }
+  if(op==='select'){
+    if(next.phase!=='lobby'||p.ready)throw Error('Сначала отмените готовность.');
+    if(data.god===null){p.god=null;return next;}
+    if(!p.unlocked.includes(data.god)||!Object.hasOwn(CREATURES,data.god))throw Error('Этот персонаж недоступен.');
+    // Keep pieces visually distinct while the roster has only two starter characters.
+    if(other?.god===data.god)throw Error('Персонаж уже выбран соперником.');
+    p.god=data.god;return next;
+  }
+  if(op==='ready'){
+    if(!['lobby','countdown'].includes(next.phase))throw Error('Выбор персонажей уже завершён.');
+    if(typeof data.value!=='boolean')throw Error('Некорректная готовность.');
+    if(data.value&&(!p.god||!other))throw Error('Выберите персонажа и дождитесь соперника.');
+    p.ready=data.value;
+    if(next.players.length===2&&next.players.every(x=>x.ready&&x.god)){
+      if(next.phase!=='countdown'){next.phase='countdown';next.countdownEndsAt=now+COUNTDOWN_MS;}
+    }else{next.phase='lobby';next.countdownEndsAt=null;}
+    return next;
+  }
+  if(op==='rematch'){
+    if(next.phase!=='results')throw Error('Сначала завершите партию.');
+    if(typeof data.value!=='boolean')throw Error('Некорректный голос.');
+    p.rematch=data.value;
+    if(next.players.every(x=>x.rematch)){
+      next.phase='lobby';next.matchNumber++;next.nextStartSeat=1-next.game.startSeat;
+      next.players.forEach(x=>{x.god=null;x.ready=false;x.rematch=false;});
+      next.game=null;next.result=null;next.stats=[counters(),counters()];
+    }
+    return next;
+  }
+  if(next.phase!=='game')throw Error('Партия ещё не началась или завершена.');
+  const was=next.game;
+  if(op==='place')next.game=applyPlacement(was,seat,data.target);
+  else if(op==='move'){next.game=applyMove(was,seat,data.figure,data.move);next.stats[seat].moves++;}
+  else if(op==='build'){
+    next.game=applyBuild(was,seat,data.target,data.powerId??null);
+    if(next.game.last.action.kind!=='power')next.stats[seat].builds++;
+    if(next.game.last.action.powerId)next.stats[seat].powers++;
+  }else if(op==='resign')next.game=applyResignation(was,seat);
+  else throw Error('Неизвестное действие.');
+  if(next.game.status==='ended'){
+    next.phase='results';next.score[next.game.winner]++;
+    next.result={winner:next.game.winner,reason:next.game.reason,stats:structuredClone(next.stats),endedAt:now};
+    next.players.forEach(x=>x.rematch=false);
+  }
+  return next;
+}

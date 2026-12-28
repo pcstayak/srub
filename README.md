@@ -1,0 +1,116 @@
+# Srub / Сруб — v0.6.1
+
+An original, small Russian/English 1v1 strategy prototype with Slavic spirits.
+The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The base mechanics are unchanged; v0.6 revises Оберег and adds a full room lifecycle.
+
+## Languages
+
+The header provides RU / EN. Russian is the default. The selected language is saved independently in each browser; switching it changes the presentation, not room state or the other player’s setting. All labels and canonical server errors are translated through `public/i18n.js`. Player nicknames are unchanged.
+
+## Visual architecture (v0.5)
+
+- `art-source/`: the original concept, full-resolution empty forest background, transparent 3×3 generated sprite atlas, and separate burned-house sprite. These are editable artwork masters; they are not served to browsers.
+- `public/assets/`: individually trimmed and optimized WebP files for the forest, lobby preview, two timber construction stages, a completed house and a burned-out ruin, both creature pawns, ward, windfall, gate and an illustrated construction marker.
+- `public/art/catalog.js`: maps creatures, building heights, effect kinds and route-marker kinds to image URLs, independently of the power and rule modules.
+- `public/art/route-markers.js`: converts ordered movement paths into shared hex-border highlights and independent construction marks; falls back to legacy from/move records.
+- `public/style.css`: draws a precise, responsive hex grid over the illustrated background, positions the sprites, and highlights legal targets and last actions. A restrained moss-green highlight marks every common edge crossed on the movement path. The independent hammer marks construction, including construction on a departed tile. The final destination has no arrival badge. There is no tile geometry baked into the background.
+- `scripts/export-assets.sh`: re-exports the web-ready sprites from the original artwork in the fixed atlas order; requires ImageMagick 7. If replacing individual artwork rather than the entire atlas, export transparent WebP files to the same paths.
+- `scripts/build-demo.mjs`: bundles the game modules and embeds the images and CSS as data URLs, so the standalone demo works completely offline. The Vercel build serves separate files for browser caching.
+
+No Phaser, PixiJS, additional runtime packages or external art services are required. Dedicated narrative character portraits are a future art pass.
+
+## Quick start on a computer
+
+Node 22+ is required.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open http://localhost:3000. Create a game on one device and use its six-character code on another browser on the same network (the other device must use the first computer's LAN IP address, e.g. http://192.168.1.10:3000). For a single-device trial, use «Пробная игра на одном устройстве». The local server stores sessions only in RAM. A server restart clears them.
+
+Run the engine and service tests: `npm test`.
+
+Build an offline, standalone local-only demo: `node scripts/build-demo.mjs`. Open the resulting HTML file in a browser.
+
+## Deploy on Vercel (Hobby)
+
+1. Put this directory in a Git repository and push it to GitHub or another repository supported by Vercel. No terminal is required: create a private repository named `srub` at https://github.com/new without initializing a README, extract the project ZIP, and upload the extracted contents (including hidden `.gitignore`) via the repository’s upload page. Make sure `package.json`, `vercel.json`, `public/` and `api/` are directly at the repository root.
+2. In Vercel, import the repository as a new project. Select framework preset **Other** (the included vercel.json already defines the static build and API route). Keep the root directory at the project root.
+3. In the Vercel project dashboard open **Storage**, create a **private Blob** store, and connect it to this project. Enable production and any preview environments you intend to test. Vercel supplies Blob credentials/environment configuration. If using static-token authentication, the server-side variable is BLOB_READ_WRITE_TOKEN. Never put it in client code.
+4. Deploy/redeploy after connecting the store. Open the deployment URL on each device.
+5. Player 1 enters their nickname and leaves the room-code field blank. Send the code or invite link to Player 2, who enters their own nickname and joins. Both choose a character and press «Готов»; a server-timed three-second countdown begins.
+
+No Supabase, Redis, third-party DB account, or dedicated server is required. The Vercel Function accesses a private Vercel Blob object per active code. Each mutation uses an ETag precondition, avoiding overwrites from simultaneous requests. Blob reads bypass the cache for consistency. The app rejects sessions after 24 hours of inactivity; each Blob write requests automatic expiry after one day. Treat every session as short-lived. There is no room browser, login, or permanent stats. The room retains its current match and an ephemeral series score. Code-only invites are intended for private family use. The server issues distinct seat tokens stored in each player's local browser to permit refresh recovery; sharing the room code is enough to join an unfilled match, not to control another player's seat. Explicitly leaving from the lobby/results closes the room for both participants. The game header has only «Сдаться», which records a defeat and opens results. Refreshing without leaving restores the current room screen.
+
+Sync is by polling (1 second in lobby, 350 ms during the brief countdown, 2 seconds while waiting for the opponent, 12 seconds during your own turn, and 1.8 seconds on results; paused in background). Each placement, movement, and construction is a separate validated action, so a browser refresh after movement restores the required construction phase. This trades instant pushes for simple storage. Hobby includes limited monthly Blob operations; free use depends on usage. At current published limits, Hobby includes 10,000 simple Blob operations and 2,000 advanced operations per month. Polling consumes reads; each write with a one-day TTL also consumes an additional advanced operation. Close the room when finished and avoid leaving an idle game open. Monitor Blob usage in the Vercel dashboard; a long or frequently played series can exhaust free quotas. No live Vercel account or Blob credentials were used during development, so the actual deployed adapter still requires one smoke test after connecting a real store.
+
+References:
+- https://vercel.com/docs/vercel-blob
+- https://vercel.com/docs/vercel-blob/using-blob-sdk
+- https://vercel.com/docs/vercel-blob/usage-and-pricing
+
+## Room lifecycle (v0.6)
+- Host/join: nickname and optional six-character code; no account required.
+- Lobby: each player chooses a character from their own starter roster. Both currently have Домовые and Лешие unlocked. Characters must be distinct so the pawn art remains unambiguous. Click your selected card again to release it before readying. A ready player can unready to change.
+- Both ready → a single server-side timestamp starts a three-second countdown (can be cancelled before the deadline) → automatic alternating placement. The countdown's transition is derived from server time, with no persistent timer or worker.
+- Victory, inability to move or resignation immediately opens a separate results view. Shows real moves, constructions, powers used, room wins and losses. A power-only action is not counted as construction. No persistent achievement, point rewards, or unlock transactions yet.
+- The tree button opens a preview of the crown/root layout and currently unlocked starter characters. Actual graph prerequisites, reward eligibility, profiles and costs remain to be designed.
+- Each participant independently votes for a rematch; either can withdraw their vote until both agree. Two votes clear ready states and selections, retain the room score, alternate the starting player and return to the lobby.
+- Session isolation: v0.6 uses a new room schema/storage prefix and browser session key. Version 0.6.1 uses the Srub storage prefix and browser session key; rooms from the previous branding cannot be resumed.
+
+## Approved base rules (unchanged since v0.3)
+
+See «Правила игры» in the app.
+
+- 19 ground hexes, two spirits per player, no fixed starting cells.
+- The first player is randomly selected by the server (or the local browser for the demo). Players place alternately A → B → A → B on any vacant cell. The first placer takes the first move. Rematches alternate the starting player and return both players to character selection.
+- Select one of your spirits and move to a free adjacent hex without a ruin. Climb at most one level; descend as far as desired.
+- After moving, build once on a free neighboring hex. Build on ground to create the first timber level; build again for level 2; finish the house for level 3. Building on a completed house instead permanently ruins it. Structures are neutral: neither player owns a building, and either may enter or build on them subject to the same rules. The space you vacated can be built on.
+- Invalid movement attempts now explain the exact restriction; pawn numbers, structure labels and player-card height numbers are hidden. The accessible tile descriptions retain the height and state. A ruined tile cannot be entered or built on. The internal state retains the legacy `roof` flag and action kind for compatibility; only the art and terminology changed.
+- Entering a completed house from level 2 with either spirit ends the game immediately; no further construction. A player unable to make a legal turn loses.
+- Each creature has exactly one selected power. The standard move/build rules and ordinary victory condition are unchanged. No progression system is implemented yet.
+
+## Powers (v0.6)
+
+- **Домовой — Оберег:** twice per game, instead of constructing, ward an adjacent vacant existing structure (level 1, level 2 or completed house). No level is added. The cell blocks movement and construction for both players until the start of the power owner's next turn. Ground and ruins cannot be warded.
+- **Леший — Бурелом:** twice per game, select the power during the building phase and click an eligible adjacent vacant ground hex. This substitutes for construction, leaving height 0. The temporary windfall blocks movement and construction until the start of the owner's next turn.
+- A power only consumes a use if its legal action is committed by the engine; selecting the power button does not spend it.
+- The existing inability-to-move defeat rule applies during temporary effects as well. Effects expire before checking movement for the owner's following turn.
+- The buttons switch the active targeting mode; they do not add a confirmation step.
+
+## Modular power architecture
+
+- `public/creatures/catalog.js`: creature identities, presentation and exactly one `powerId` per creature. Reassign by editing the ID; do not modify rules.js.
+- `public/powers/catalog.js`: register new power definitions. Each definition owns its name, description, icon, `maxUses` (integer or null for unlimited), instructions and action label.
+- `public/powers/obereg.js`, `public/powers/burelom.js`: pure candidate generation (`actions(ctx)`) and application (`apply(ctx)`) for each special action. Return action objects keyed by target and powerId; the dispatcher validates against legal candidates. The module can also provide optional `modifyMoves`, `modifyBuildActions` and lifecycle hooks (`onTurnStart`, `onMove`, `onBuild`, `onTurnEnd`). Candidate hooks must be side-effect-free; application hooks mutate the cloned, already-authorized state.
+- `public/engine/power-engine.js`: dispatch, usage accounting, optional callbacks, independent per-power limits. Each match records the assigned power ID and uses spent for each seat; it stores serializable data only, not functions.
+- `public/engine/status-effects.js`: shared data-driven restrictions on move/build targets, ownership rules and expiration. Effects are serialized alongside positions and board and consumed by both UI and server.
+- `public/engine/board.js`: board geometry, occupancy and default construction.
+- `public/rules.js`: generic validation, turn phases, victory and defeat. It does not inspect creature names or specific power IDs.
+
+Add a new module, register it, and set a creature's powerId. For the build-phase API, special candidates must have unique targets per power; more elaborate multi-step abilities may need an extension to the UI/phase model. Use `npm test` for rule, modular-reassignment, usage-limit, expiration and service regressions. `node scripts/build-demo.mjs` bundles the same module graph into the standalone HTML with esbuild.
+
+## Interaction
+
+- Click an empty highlighted hex during placement.
+- Click a spirit, then a highlighted destination; or drag a spirit directly onto a legal hex. Both mouse and touch dragging are supported.
+- The move commits immediately when accepted; then click a legal building cell. The build type is automatic, with no confirmation or undo.
+- The current phase is synchronized independently. Reloading an online match during construction preserves the already committed move. The standalone demo is temporary and does not preserve a local match on page refresh.
+- Wooden tiers are stacked visually; a shared edge indicates each movement segment and a hammer indicates actual construction. The board has no legend, decorative title, or repeated footer instruction. Desktop and mobile controls stay in Russian.
+
+**Lore:** household and forest spirits contest a deserted khutor. They manipulate the old log structures to control the high ground.
+
+## Structure
+
+- public/room-flow.js: pure room lifecycle, independent character arsenals, ready/countdown, match statistics and mutual rematch.
+- public/rules.js: pure game engine (shared between browser and server).
+- public/app.js, index.html, style.css: Russian/English interface.
+- lib/game-service.js: validation, seat authentication, room lifecycle.
+- lib/store.js: in-memory development adapter, private Vercel Blob production adapter.
+- api/game.js: Vercel Function.
+- server.mjs: local HTTP server.
+- test/: engine and service unit tests.
+
+Next: play-test these two powers before expanding the roster or adding the deferred character progression graph.

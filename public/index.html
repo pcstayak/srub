@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f0e8d6">
+<title>Сруб — настольная дуэль</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<div class="page">
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Сруб, главная" data-i18n-aria="Сруб, главная"><span class="brand-mark">⌂</span><span><span data-i18n>Сруб</span><small data-i18n>Сказ о покинутом хуторе</small></span></a>
+  <div class="header-actions"><div class="language-switch" role="group" aria-label="Язык" data-i18n-aria="Язык"><button type="button" data-language="ru" lang="ru" aria-label="Русский" aria-pressed="true">RU</button><button type="button" data-language="en" lang="en" aria-label="English" aria-pressed="false">EN</button></div><button class="quiet" id="rulesButton"><span data-i18n>Правила игры</span></button></div>
+</header>
+<main id="app" aria-live="polite"></main>
+<footer><span data-i18n>Сруб</span><span><span data-i18n>2 игрока</span> · v0.6.1</span></footer>
+</div>
+<dialog id="rulesDialog">
+  <div class="dialog-top"><h2 data-i18n>Как играть</h2><button class="quiet" id="closeRules" aria-label="Закрыть" data-i18n-aria="Закрыть">✕</button></div>
+  <ol class="rule-list">
+    <li><b data-i18n>Расставьте духов.</b> <span data-i18n>Игроки по очереди ставят по одному духу на свободную клетку, пока у каждого не будет двух. Первый игрок определяется случайно и начинает игру; в реванше очерёдность меняется.</span></li>
+    <li><b data-i18n>Переместитесь.</b> <span data-i18n>Выберите одного своего духа и перейдите на соседнюю свободную клетку без руин. Подъём — не более одного яруса, спуск — с любой высоты.</span></li>
+    <li><b data-i18n>Постройте.</b> <span data-i18n>После перехода нажмите на соседнюю свободную клетку. Пустая земля → сруб первого яруса → сруб второго яруса → готовая изба (уровень 3) → руины. Руины навсегда закрывают клетку для движения и стройки. Постройки не имеют владельца: оба игрока могут переходить на них или строить, соблюдая правила движения и временные эффекты. Покинутую клетку тоже можно застроить.</span></li>
+    <li><b data-i18n>Вселитесь в готовую избу.</b> <span data-i18n>Если ваш дух переходит со второго яруса в готовую избу (уровень 3), вы выигрываете сразу, без строительства.</span></li>
+    <li><b data-i18n>Избегайте тупиков.</b> <span data-i18n>Если ни один ваш дух не может сделать допустимый ход, побеждает соперник.</span></li>
+  </ol>
+  <p class="subtle" data-i18n>Нажатие на клетку или отпускание перетаскиваемого духа выполняет действие сразу. Отмены нет. У каждого персонажа одна своя способность. Выберите её вместо обычного режима строительства, затем нажмите на подходящую клетку. Число использований зависит от способности.</p>
+  <p class="subtle" data-i18n>Цветная общая грань клеток показывает путь духа. Молоток отмечает строительство, в том числе на покинутой клетке.</p>
+  <div id="rulesPowers" class="rules-gods"></div>
+  <button class="primary full" id="understood" data-i18n>Понятно</button>
+</dialog>
+</body>
+</html>

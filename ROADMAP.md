@@ -1,0 +1,41 @@
+# Srub / Сруб — project roadmap
+
+## Current baseline (v0.6.1)
+- [x] 19 hexes, free alternating placement, random first player, direct move/build, immediate height victory, ruined-house blockers.
+- [x] Russian interface, drag-and-drop, room code, remote state synchronization.
+- [x] Approve and implement powers: Домовой — Оберег; Леший — Бурелом (temporary, blocks movement and construction). Both currently have two uses each. Usage limits live on individual power definitions, not in a global rule. Each creature has exactly one power; the separate catalog/module assignment is configurable.
+- [ ] Play-test and balance the two powers.
+- [ ] Verify the Vercel production deployment.
+- [x] v0.5: original birch-forest backdrop, WebP pawn, building and status-effect sprites; responsive interactive hex grid and light autumn-themed UI.
+- [x] v0.5.1: first and second timber levels, finished house, burned-out ruin; victory is entering a finished house from level 2 (unchanged engine rules).
+- [x] v0.5.2: hide pawn/height/ruin labels, show invalid-move explanations, verify neutral construction and opponent-warded house victory for both spirits.
+- [x] v0.5.3: illustrated wooden last-move source/destination and construction markers replace the old badges.
+- [x] v0.5.4: rotating path arrows on departed tiles, separate hammer; both appear together if needed, no arrival badge, prepared for multi-step routes.
+- [x] v0.6: shared-edge movement history, streamlined board header, Оберег targets existing structures and blocks movement/construction without adding a level.
+- [x] v0.6: nickname/code entry, per-player starter arsenals, ready countdown, separate results, session statistics, tree preview, mutual rematch returning to character selection.
+- [ ] Play-test art legibility and balance; add dedicated folklore character portraits after the board style is accepted.
+
+- [x] v0.6.1: renamed to Srub / Сруб; independent Russian and English language selection across all screens.
+
+## Future milestone: Древо персонажей — крона и корни
+**Status: preview entry point and starter arsenal implemented in v0.6; persistent profiles, rewards and graph unlocks remain deferred pending design approval.**
+
+User's concept:
+- A single visual progression graph shaped like a tree, with branches/crown above and roots below.
+- Winning a match earns a crown point; losing earns a root point. Spend points to unlock characters in the corresponding part of the graph.
+- Nodes are linked by prerequisites: players cannot unlock an arbitrary character immediately. The graph can branch or converge rather than being a strictly linear progression.
+- The two routes should reinforce the folkloric antagonisms and relationships in the roster (e.g., keeper of the home vs keeper of the forest), without automatically implying good vs evil.
+- Unlocks belong to each player, not to the room. Support persistent user profiles and validate available character choices and unlock requirements against individual progress.
+
+Future technical/design tasks:
+- [ ] Design the actual graph, character nodes, prerequisites, and point costs; get user approval.
+- [ ] Define the starting unlocked characters and rules for branching and converging paths.
+- [ ] Decide profile identity/authentication and lightweight durable storage, keeping the initial preference for Vercel-native infrastructure in mind.
+- [ ] Implement independent crown/root balances and unlocked-character sets.
+- [ ] Credit each eligible completed match exactly once on the server (avoid duplicate rewards on reconnect/retry).
+- [ ] Define eligibility for draws, resignations, abandoned games, local matches, and repeated rematches.
+- [ ] Enforce prerequisites and ownership server-side when unlocking or selecting characters.
+- [ ] Build the visual crown/roots graph; show reachable, locked and unlocked nodes, available points, and unmet prerequisites.
+- [ ] Test persistence, concurrent updates, and progression across devices.
+
+Do not introduce progression, new abilities, or play-balance changes until explicitly approved.
