@@ -8,6 +8,7 @@ import {createMovePreview,createBuildPreview,moveDisplayState} from './ui/move-p
 import {actionablePawnTiles} from './ui/actionable-pawns.js';
 import {turnActions,targetingModel,targetIntent} from './ui/turn-actions.js';
 import {powerTray,playablePowerTargets} from './ui/power-tray.js';
+import {playerOrder} from './ui/player-perspective.js';
 import {characterCard} from './ui/character-card.js';
 import {renderCharacterTree,graphHasCharacter} from './ui/character-tree.js';
 const DEMO=false; // Standalone demo build sets this to true.
@@ -43,6 +44,7 @@ let session=null, room=null, state=null, revision=0, local=false, figure=null, s
 const SESSION_KEY='srub-v6-session';
 let restoreState=null,movePreview=null,tokenHint=null,inventoryKey=null,inventoryLayouts=[null,null];
 function storeSession(){try{if(session)localStorage.setItem(SESSION_KEY,JSON.stringify(session));else localStorage.removeItem(SESSION_KEY);}catch{}}
+function displayOrder(){return playerOrder(local?0:session?.seat);}
 function resetSelection(){figure=null;selectedToken=null;}
 function resetInventory(){inventoryKey=null;inventoryLayouts=[null,null];tokenHint=null;}
 function resetTreeView(){treeSeat=null;cardId=null;}
@@ -99,8 +101,8 @@ function pickPanel(seat){
 }
 function renderRoomLobby(){
   const countdown=room.phase==='countdown';
-  app.innerHTML=`<section class="room-page">${roomToolbar()}${countdown?`<div class="countdown-box countdown-banner" role="status"><span>${t('Начало партии через')}</span><strong id="countdownNumber">${remainingSeconds()}</strong></div>`:''}<div class="room-layout"><div class="lobby-panel"><h2>${t('Выбор персонажей')}</h2><div class="selection-grid ${local?'local-picks':''}">${(local?[0,1]:[session.seat]).map(pickPanel).join('')}</div></div>
-  <aside class="room-side"><div class="lobby-panel"><h3>${t('Участники')}</h3>${[0,1].map(i=>playerStatus(room.players[i],i)).join('')}
+  app.innerHTML=`<section class="room-page">${roomToolbar()}${countdown?`<div class="countdown-box countdown-banner" role="status"><span>${t('Начало партии через')}</span><strong id="countdownNumber">${remainingSeconds()}</strong></div>`:''}<div class="room-layout"><div class="lobby-panel"><h2>${t('Выбор персонажей')}</h2><div class="selection-grid ${local?'local-picks':''}">${(local?displayOrder():[session.seat]).map(pickPanel).join('')}</div></div>
+  <aside class="room-side"><div class="lobby-panel"><h3>${t('Участники')}</h3>${displayOrder().map(i=>playerStatus(room.players[i],i)).join('')}
   ${!local&&room.players.length===1?`<div class="room-invite"><p class="subtle">${t('Передайте код второму игроку')}</p><strong>${esc(session.code)}</strong></div>`:''}
   ${countdown?'':`<p class="subtle room-hint">${t('Партия начнётся, когда оба игрока будут готовы.')}</p>`}</div></aside></div>
   ${connectionText()?'<p class="status-line" role="status">'+esc(connectionText())+'</p>':''}${error?'<p role="alert" class="error">'+esc(t(error))+'</p>':''}</section>`;
@@ -126,12 +128,12 @@ const reasons={height:'Дух вселился в готовую избу.',bloc
 function renderResults(){
   const winner=room.result.winner,player=room.players[winner];
   app.innerHTML=`<section class="room-page">${roomToolbar()}<div class="results-heading"><img src="${ART.pawn[player.god]}" alt=""><div><h2>${esc(player.name)}${t(' — победа!')}</h2><p>${t(reasons[room.result.reason])}</p></div></div>
-  <div class="room-layout"><section class="lobby-panel"><h3>${t('Итоги партии')}</h3><div class="stats-grid">${room.players.map((p,i)=>{
-    const a=room.result.stats[i];return `<article class="result-player ${i===winner?'victor':''}"><div class="result-portrait"><img src="${ART.pawn[p.god]}" alt=""><div><b>${esc(p.name)}</b><span>${t(CREATURES[p.god].name)}</span></div></div><dl><div><dt>${t('Переходы')}</dt><dd>${a.moves}</dd></div><div><dt>${t('Строительство')}</dt><dd>${a.builds}</dd></div><div><dt>${t('Способности')}</dt><dd>${a.powers}</dd></div><div><dt>${t('Победы в комнате')}</dt><dd>${room.score[i]}</dd></div><div><dt>${t('Поражения в комнате')}</dt><dd>${room.score[1-i]}</dd></div></dl></article>`;
+  <div class="room-layout"><section class="lobby-panel"><h3>${t('Итоги партии')}</h3><div class="stats-grid">${displayOrder().map(i=>{
+    const p=room.players[i],a=room.result.stats[i];return `<article class="result-player ${i===winner?'victor':''}"><div class="result-portrait"><img src="${ART.pawn[p.god]}" alt=""><div><b>${esc(p.name)}</b><span>${t(CREATURES[p.god].name)}</span></div></div><dl><div><dt>${t('Переходы')}</dt><dd>${a.moves}</dd></div><div><dt>${t('Строительство')}</dt><dd>${a.builds}</dd></div><div><dt>${t('Способности')}</dt><dd>${a.powers}</dd></div><div><dt>${t('Победы в комнате')}</dt><dd>${room.score[i]}</dd></div><div><dt>${t('Поражения в комнате')}</dt><dd>${room.score[1-i]}</dd></div></dl></article>`;
   }).join('')}</div><p class="subtle">${t('Очки и достижения будут добавлены вместе с системой профилей и развития.')}</p>
-  <div class="button-row">${(local?[0,1]:[session.seat]).map(i=>`<button class="secondary" data-tree="${i}">${local?t('Древо: ')+esc(room.players[i].name):t('Моё древо персонажей')}</button>`).join('')}</div></section>
-  <aside class="lobby-panel"><h3>${t('Реванш')}</h3><p class="subtle">${t('Оба игрока должны согласиться. Затем снова выберите персонажей.')}</p>${room.players.map((p,i)=>`<div class="vote-row"><span>${esc(p.name)}</span><b>${p.rematch?t('Согласен ✓'):t('Ожидает')}</b></div>`).join('')}
-  ${(local?[0,1]:[session.seat]).map(i=>`<button class="${room.players[i].rematch?'secondary':'primary'} full vote-button" data-vote="${i}" ${pending?'disabled':''}>${room.players[i].rematch?t('Отменить голос'): t('Реванш')}${local?' · '+esc(room.players[i].name):''}</button>`).join('')}</aside></div>
+  <div class="button-row">${(local?displayOrder():[session.seat]).map(i=>`<button class="secondary" data-tree="${i}">${local?t('Древо: ')+esc(room.players[i].name):t('Моё древо персонажей')}</button>`).join('')}</div></section>
+  <aside class="lobby-panel"><h3>${t('Реванш')}</h3><p class="subtle">${t('Оба игрока должны согласиться. Затем снова выберите персонажей.')}</p>${displayOrder().map(i=>{const p=room.players[i];return `<div class="vote-row"><span>${esc(p.name)}</span><b>${p.rematch?t('Согласен ✓'):t('Ожидает')}</b></div>`}).join('')}
+  ${(local?displayOrder():[session.seat]).map(i=>`<button class="${room.players[i].rematch?'secondary':'primary'} full vote-button" data-vote="${i}" ${pending?'disabled':''}>${room.players[i].rematch?t('Отменить голос'): t('Реванш')}${local?' · '+esc(room.players[i].name):''}</button>`).join('')}</aside></div>
   ${connectionText()?'<p class="status-line">'+esc(connectionText())+'</p>':''}${error?'<p role="alert" class="error">'+esc(t(error))+'</p>':''}</section>`;
   bindRoomToolbar();
   for(const b of app.querySelectorAll('[data-vote]'))b.onclick=()=>{const seat=Number(b.dataset.vote);submit('rematch',{value:!room.players[seat].rematch},seat);};
@@ -378,7 +380,7 @@ function matchPlayer(p,i,inventory,options,position){
   const placement=state.status==='placing'?'<span class="placement-pips" aria-label="'+esc(state.positions[i].length+'/2')+'">'+[0,1].map(n=>'<i class="'+(n<state.positions[i].length?'placed':'')+'"></i>').join('')+'</span>':'';
   return `<div class="match-player tray-${position} ${g.color} ${active?'active':''}" data-match-seat="${i}">
     <button type="button" class="match-avatar" data-power-info="${i}" title="${esc(t(info.power.name))}" aria-label="${esc(t('Справка о способности')+': '+t(info.power.name))}"><img src="${ART.pawn[p.god]}" alt="" draggable="false"></button>
-    <div class="match-identity"><b title="${esc(p.name)}"><span class="match-turn-dot" aria-label="${t(active?'Сейчас ходит':'Ожидает')}"></span>${esc(p.name)}${you?' <span class="muted">'+t('(вы)')+'</span>':''}</b><small>${t(g.name)}</small></div>
+    <div class="match-identity"><b title="${esc(p.name)}"><span class="match-turn-dot" aria-label="${t(active?'Сейчас ходит':'Ожидает')}"></span><span class="match-name">${esc(p.name)}${you?' <span class="muted">'+t('(вы)')+'</span>':''}</span></b><small>${t(g.name)}</small></div>
     ${placement}<div class="token-reserve" role="group" aria-label="${esc(powerLabel)}">${tokenList}</div>
   </div>`;
 }
@@ -409,10 +411,11 @@ function tileHTML(id,c,ours,model,lastMarkers,displayState,actionableTiles){
   const markers=lastMarkers.get(id)??[],built=markers.some(m=>m.kind==='build');
   const justMoved=displayState.pendingMove?.move===id;
   const classes=['tile',c.roof?'roofed':'',selectable?'selectable':'',actionable?'actionable-pawn':'',immobile?'immobile':'',canPlace?'placeable':'',canMove?'legal':'',canBuild?'buildable':'',win?'winning':'',selected?'selected':'',justMoved?'moving-figure':'',built?'last-build':'',effect?'effect-'+effect.kind:'',powerOnly?'power-target':''].filter(Boolean).join(' ');
+  const terrain= (Math.abs(c.q*13+c.r*7)%5===1||Math.abs(c.q*7-c.r*17)%7===2)?'<span class="tile-terrain" aria-hidden="true"></span>':'';
   const label=[t(buildingLabel(c)),g?t(g.name):'',selectable?(immobile?t('Дух не может перейти'):t('Выбрать духа')):'',...options.map(a=>optionName(a,c)),...effectList.map(e=>t(e.label)),built?t('Последнее действие строительства'):''].filter(Boolean).join(', ');
   const markerFor=a=>a.op==='move'?(a.winning?'★':'•'):a.op==='place'?'＋':a.powerId?powerArt(a.powerId):c.height===3?'×':c.height===2?'⌂':'+';
   const marker=options.length?`<span aria-hidden="true" class="action-marker ${canMove?'move-marker-v3':''} ${powerOnly?'token-target-marker':''}">${options.map(markerFor).join('')}</span>`:'';
-  return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''}><span class="tile-surface"></span>${towerHTML(c)}${effect?.kind==='windfall'?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color}"><img src="${ART.pawn[state.players[owner.seat].god]}" alt="" draggable="false"></span>`:''}${marker}${effect?.kind==='ward'?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
+  return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''}><span class="tile-surface"></span>${terrain}${towerHTML(c)}${effect?.kind==='windfall'?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color}"><img src="${ART.pawn[state.players[owner.seat].god]}" alt="" draggable="false"></span>`:''}${marker}${effect?.kind==='ward'?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
 }
 function selectTarget(targets,id){
   const intent=targetIntent(targets,id);
@@ -429,13 +432,13 @@ function renderGame(){
   const inventories=reconcileInventories(displayState);
   const displayLast=displayState.pendingMove??displayState.last;
   const lastMarkers=routeMarkers(displayLast),edges=routeEdges(displayLast);
-  const bottomSeat=local?0:session.seat,topSeat=1-bottomSeat;
+  const [topSeat,bottomSeat]=displayOrder();
   const connectionLabel=local?t('Локально'):connection==='offline'?t('Нет связи. Восстанавливаем…'):pending?t('Сохраняем…'):t('Онлайн');
   const turnLabel=state.status==='placing'?t('Расстановка духов'):t('Ход ')+state.turnNumber;
   app.innerHTML=`<section class="game board-first-game"><div class="game-top match-toolbar"><div class="match-tools"><span class="match-turn-number" title="${esc(turnLabel)}" aria-label="${esc(turnLabel)}">${state.status==='placing'?'◈':'#'+state.turnNumber}</span></div><div class="match-meta"><span class="match-connection ${connection==='offline'?'offline':''} ${pending?'syncing':''}" aria-label="${esc(connectionLabel)}" title="${esc(connectionLabel)}"><i></i></span>${!local?`<span class="code-chip">${esc(session.code)}</span>`:''}<button class="quiet danger" id="resign" ${pending?'disabled':''}>${t('Сдаться')}</button></div></div>
-  <div class="match-table">${matchPlayer(state.players[topSeat],topSeat,inventories[topSeat],options,'top')}
-    <div class="board-wrap ${pending?'busy':''}"><div class="board-stage"><div class="board" aria-label="${t('Игровое поле')}">${Object.entries(displayState.board).map(([id,c])=>tileHTML(id,c,canAct,model,lastMarkers,displayState,actionableTiles)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div></div>${error?`<div class="board-error" role="alert">${esc(t(error))}</div>`:''}</div></div>
-    ${matchPlayer(state.players[bottomSeat],bottomSeat,inventories[bottomSeat],options,'bottom')}</div></section>`;
+  <div class="match-table board-wrap ${pending?'busy':''}"><div class="board-stage">${matchPlayer(state.players[topSeat],topSeat,inventories[topSeat],options,'top')}
+    <div class="board" aria-label="${t('Игровое поле')}">${Object.entries(displayState.board).map(([id,c])=>tileHTML(id,c,canAct,model,lastMarkers,displayState,actionableTiles)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div></div>
+    ${matchPlayer(state.players[bottomSeat],bottomSeat,inventories[bottomSeat],options,'bottom')}${error?`<div class="board-error" role="alert">${esc(t(error))}</div>`:''}</div></div></section>`;
   for(const tile of app.querySelectorAll('[data-cell]')){
     const id=tile.dataset.cell,owner=occupiedBy(state,id);
     tile.onclick=()=>{

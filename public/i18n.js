@@ -129,7 +129,7 @@ export const EN=Object.freeze({
   'Можно применить':'Playable',
   'Справка о способности':'Ability information',
   'Использовано':'Used',
-  'Нажмите на доступную клетку или перетащите духа. После перехода нажмите на соседнюю клетку для обычной стройки. Если жетон способности светится, нажмите на него и затем на доступную клетку или перетащите жетон прямо на неё. Нажмите на выбранный жетон ещё раз, чтобы вернуться к обычной стройке. Отмены выполненного действия нет.':'Tap an available tile or drag a spirit. After moving, tap an adjacent tile to build normally. A glowing ability token can be tapped to select its targets or dragged directly onto one. Tap the selected token again to return to normal building. Committed actions cannot be undone.', 
+  'Нажмите на доступную клетку или перетащите духа. После перехода нажмите на соседнюю клетку для обычной стройки. Если жетон способности обведён угольной линией, нажмите на него и затем на доступную клетку или перетащите жетон прямо на неё. Нажмите на выбранный жетон ещё раз, чтобы вернуться к обычной стройке. Отмены выполненного действия нет.':'Tap an available tile or drag a spirit. After moving, tap an adjacent tile to build normally. An ability token with a charcoal outline can be tapped to select its targets or dragged directly onto one. Tap the selected token again to return to normal building. Committed actions cannot be undone.', 
   'Сначала клетка':'Tile first',
   'Сначала действие':'Action first',
   'Клетка':'Tile',

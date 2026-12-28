@@ -71,18 +71,33 @@ footer{display:flex;justify-content:space-between;color:var(--muted);border-top:
 .tile:nth-child(3n) .tile-surface{background:#eedfc221}
 .tile:nth-child(5n) .tile-surface{background:#fffcf13b}
 .tile-body{position:absolute;inset:0;z-index:4;pointer-events:none}
+/* Small printed forest-floor details, sampled from the playmat art. A few
+   coordinate-stable variations never change the state or hit targets. */
+.tile-terrain{position:absolute;z-index:0;left:17%;bottom:18%;width:23%;height:16%;pointer-events:none;opacity:.6;
+  background:url('/assets/match-clearing.webp') 18% 16.1%/2040% 3115% no-repeat;
+  mask-image:radial-gradient(ellipse,#000 42%,transparent 75%);
+}
+.tile:nth-child(2n) .tile-terrain{left:62%;bottom:20%;transform:scaleX(-1)}
+.tile[data-height]:not([data-height="0"]) .tile-terrain,.tile.effect-windfall .tile-terrain{display:none}
+
 .tile.placeable,.tile.selectable,.tile.legal,.tile.buildable{cursor:pointer}
 .tile.selectable{cursor:grab;touch-action:none}.tile.selectable:active{cursor:grabbing}
 .tile.placeable::before{background:#8f815f}.tile.placeable .tile-surface{background:#faf2db3b}
 .tile.selectable .tile-surface{background:#b5b58c2e}
-/* Readiness has a thick, animated inlaid amber rim plus a visible warm
-   wash. Keep the art, selection tint, and route history above the glow. */
-.tile.actionable-pawn::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(135deg,#b7771f 0%,#f8c94c 36%,#ffe19a 54%,#cd8b26 100%);clip-path:polygon(evenodd,50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%,50% 0%,50% 4.5%,4% 27.5%,4% 72.5%,50% 95.5%,96% 72.5%,96% 27.5%,50% 4.5%);opacity:.92;animation:pawn-ready-glow 1.65s ease-in-out infinite}
-.tile.actionable-pawn:not(.selected):not(.moving-figure)::before{background:#9b611e}
-.tile.actionable-pawn:not(.selected):not(.moving-figure) .tile-surface{background:radial-gradient(ellipse at center,#fbe6ab8a,#d8a144a3)}
-.tile.actionable-pawn.dragging-source::after{opacity:0;animation:none}
-@keyframes pawn-ready-glow{0%,100%{opacity:.72}50%{opacity:1;filter:brightness(1.18)}}
-@media(prefers-reduced-motion:reduce){.tile.actionable-pawn::after{animation:none;opacity:.92}.tile.actionable-pawn.dragging-source::after{opacity:0}}
+/* Charcoal marching marks: high contrast without magical light or a
+   bright tile wash. The coarse irregular contour feels drawn onto paper. */
+@property --charcoal-phase{syntax:"<angle>";initial-value:0deg;inherits:false}
+@keyframes charcoal-march{from{--charcoal-phase:0deg}to{--charcoal-phase:24deg}}
+.tile.actionable-pawn::after{
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:repeating-conic-gradient(from var(--charcoal-phase),#2f2925 0deg 10deg,#655648 10deg 14deg,transparent 14deg 24deg);
+  clip-path:polygon(evenodd,50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%,50% 0%,50% 5%,69% 14%,94% 28%,96% 44%,94% 72%,73% 84%,50% 95%,28% 84%,5% 72%,4% 46%,6% 28%,27% 16%,50% 5%);
+  animation:charcoal-march .9s linear infinite;
+}
+.tile.actionable-pawn:not(.selected):not(.moving-figure) .tile-surface{background:#fcf5e926}
+.tile.actionable-pawn.selected::after{background:#352d27;animation:none}
+.tile.actionable-pawn.dragging-source::after{visibility:hidden;animation:none}
+@media(prefers-reduced-motion:reduce){.tile.actionable-pawn::after{animation:none}}
 
 .tile.legal::before,.tile.drag-legal::before{background:#4c7049}
 .tile.legal .tile-surface,.tile.drag-legal .tile-surface{background:#a4bd8273}
@@ -98,10 +113,10 @@ footer{display:flex;justify-content:space-between;color:var(--muted);border-top:
 .tile:focus-visible .tile-surface{background:#a9c39799}
 .tower{position:absolute;z-index:2;width:79%;height:auto;max-height:69%;left:50%;bottom:17%;transform:translateX(-50%);object-fit:contain;object-position:center bottom;pointer-events:none;filter:drop-shadow(0 2px 1px #59462b22)}
 .tile.roofed .tower{width:74%;max-height:72%;bottom:15%}
-.pawn{position:absolute;z-index:4;width:41%;height:59%;left:50%;bottom:calc(17% + var(--height)*11%);transform:translateX(-50%);pointer-events:none;display:grid;place-items:end center}
+.pawn{position:absolute;z-index:4;width:36%;height:51%;left:50%;bottom:calc(17% + var(--height)*11%);transform:translateX(-50%);pointer-events:none;display:grid;place-items:end center}
 .pawn img{height:100%;width:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 2px 1px #382c1d66)}
-.tile[data-height="1"] .pawn,.tile[data-height="2"] .pawn,.tile[data-height="3"] .pawn{width:35%;height:45%}
-.tile[data-height="3"] .pawn{height:43%}
+.tile[data-height="1"] .pawn,.tile[data-height="2"] .pawn,.tile[data-height="3"] .pawn{width:32%;height:42%}
+.tile[data-height="3"] .pawn{height:40%}
 .action-marker{position:absolute;z-index:7;left:50%;top:15%;transform:translateX(-50%);display:grid;place-items:center;color:#6d4728;font:bold clamp(18px,3vw,26px)/1 Arial,sans-serif;pointer-events:none;text-shadow:0 1px 2px #ffffff90}
 .tile.placeable .action-marker{top:45%;font-size:17px;color:#9a8b70;font-weight:normal}
 .tile.legal .action-marker,.tile.drag-legal .action-marker{top:42%;font-size:27px;color:#4f7048}
@@ -175,7 +190,7 @@ dialog::backdrop{background:#332a23a3}.dialog-top{display:flex;justify-content:s
 
 /* A completed house is the winning level; ruins are permanent blockers. */
 .tile[data-height="3"]:not(.roofed) .tower{width:74%;max-height:72%;bottom:15%}
-.tile[data-height="3"]:not(.roofed) .pawn{left:72%;bottom:20%;width:32%;height:43%}
+.tile[data-height="3"]:not(.roofed) .pawn{left:72%;bottom:20%;width:30%;height:40%}
 .tile.roofed .tile-surface{background:#716c5d25}
 .tile.roofed .tower{width:82%;max-height:70%;bottom:17%}
 
@@ -200,7 +215,7 @@ dialog::backdrop{background:#332a23a3}.dialog-top{display:flex;justify-content:s
 .room-layout .lobby-panel{min-width:0}
 .room-side{min-width:0}
 .selection-grid{display:grid;gap:20px}
-.selection-grid.local-picks{grid-template-columns:repeat(2,minmax(0,1fr))}
+.selection-grid.local-picks{grid-template-columns:1fr}
 .selection-panel{min-width:0}
 .selection-panel h3{font-size:18px}
 .arsenal .icon-art{height:125px}
@@ -217,7 +232,7 @@ dialog::backdrop{background:#332a23a3}.dialog-top{display:flex;justify-content:s
 .room-invite p{margin-bottom:8px}.room-invite strong{font:bold 27px monospace;letter-spacing:4px}
 .countdown-box{margin-top:16px;padding:17px;text-align:center;border:1px solid var(--line);background:#ede3cf;border-radius:5px}.countdown-box span{display:block;font:12px Arial,sans-serif;color:var(--muted)}.countdown-box strong{display:block;font-size:54px;font-weight:normal;color:var(--moss);line-height:1.25}
 .results-heading{display:flex;align-items:center;justify-content:center;gap:18px;padding:15px 0 25px;text-align:left}.results-heading img{width:70px;height:85px;object-fit:contain}.results-heading h2{font-size:clamp(24px,4vw,38px);margin:0 0 5px;overflow-wrap:anywhere}.results-heading p{font-size:14px;color:var(--muted);margin:0}
-.stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.stats-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:18px}
 .result-player{border:1px solid var(--line);padding:12px;border-radius:5px;background:#f3ebdb;min-width:0}
 .result-player.victor{border-color:#a67a41;background:#f2e4c6}
 .result-portrait{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}.result-portrait img{width:42px;height:58px;object-fit:contain;flex:none}.result-portrait b{display:block}.result-portrait span{display:block;font:12px Arial,sans-serif;color:var(--muted);margin-top:4px}
@@ -307,9 +322,9 @@ button.tree-node:focus-visible{outline:2px solid var(--moss);outline-offset:1px}
  .tree-panel{padding:12px 10px}.tree-region h3{font-size:22px}
 }
 
-/* Birch-bark tablets share the board edges. The artwork is one peeled
-   inner-bark sheet; names, pieces, reserve positions and counts are live UI. */
-.game.board-first-game{width:min(100%,clamp(350px,calc(100dvh - 323px),755px));max-width:none;margin-inline:auto;padding:11px 0 16px}
+/* One continuous illustrated tabletop. The bark is in the playmat art,
+   while the name, avatar and ability reserve are live overlay controls. */
+.game.board-first-game{width:min(100%,clamp(310px,calc((100dvh - 156px)*.8),755px));max-width:none;margin-inline:auto;padding:11px 0 16px}
 body:has(.board-first-game) .topbar{height:64px}
 body:has(.board-first-game) footer{padding:10px 0}
 .match-toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px}
@@ -321,39 +336,67 @@ body:has(.board-first-game) footer{padding:10px 0}
 .match-connection i{display:block;width:8px;height:8px;border-radius:50%;background:#65865b;box-shadow:0 0 0 3px #65865b18}
 .match-connection.offline i{background:var(--danger);box-shadow:0 0 0 3px #903d2e18}
 .match-connection.syncing i{background:#b88947;box-shadow:0 0 0 3px #b8894722}
-.match-table{display:flex;flex-direction:column;gap:0;isolation:isolate}
-.match-player{position:relative;isolation:isolate;z-index:2;display:flex;align-items:center;gap:9px;padding:8px clamp(30px,9%,70px);min-height:72px;min-width:0;background:url('/assets/player-tray.webp') center/100% 100% no-repeat}
-.match-player.tray-top{margin-bottom:-3px}
-.match-player.tray-bottom{margin-top:-3px}
-.match-avatar{height:49px;width:49px;flex:none;display:grid;place-items:center;background:#aa895e18;border:1px solid #896e4a9e;border-radius:21px;box-shadow:inset 0 1px 2px #5b402b24;padding:3px;cursor:help}
-.match-avatar img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 1px #4b352d66)}
-.match-avatar:hover{background:#efcf9347}
-.match-identity{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
-.match-identity b{font-size:17px;font-weight:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#4e392a;display:flex;align-items:center;gap:6px}
-.match-identity small{font:11px Arial,sans-serif;color:#695644;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.match-turn-dot{display:inline-block;width:8px;height:8px;flex:none;border-radius:50%;border:1px solid #997f59;background:#d6c4a7}
-.match-player.active .match-turn-dot{background:#d39832;border-color:#7f4d16;box-shadow:0 0 0 2px #edd7a2,0 0 7px #d38b27}
-.match-player.active .match-identity b{font-weight:600;color:#51330e}
-.placement-pips{display:flex;align-items:center;gap:4px}
-.placement-pips i{width:8px;height:8px;border-radius:50%;border:1px solid #977b57;background:transparent}
-.placement-pips .placed{background:#93652c;border-color:#93652c}
-.token-reserve{display:flex;flex:none;align-items:center;gap:7px;max-width:60%;min-width:0}
-.power-slot{position:relative;display:grid;place-items:center;isolation:isolate;flex:none;width:49px;height:49px;border-radius:50%;border:1.4px solid #8f7455;background:#b392683b;box-shadow:inset 0 1px 2px #5d3d292e,0 1px 0 #f1dfbd62;padding:3px;color:#66411d;cursor:default}
-.power-slot.filled{cursor:help}
-.power-piece{position:relative;z-index:1;width:100%;height:100%;display:grid;place-items:center;font-size:27px;pointer-events:none}
-.power-piece img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 1px #51341c68)}
-.power-slot.playable{cursor:grab;touch-action:none;border-color:#8d5011;box-shadow:0 0 0 2px #d99c32,0 0 0 4px #f4cc66,0 0 12px #f4ae30b8,inset 0 0 8px #e8bc62;animation:token-ready 1.65s ease-in-out infinite}
-.power-slot.playable:active{cursor:grabbing}
-.power-slot.token-selected{animation:none!important;box-shadow:0 0 0 2px #725526,0 0 0 4px #fff0a2,0 0 14px #e9a629,inset 0 0 12px #fff0a2}
-.power-slot.playable:hover .power-piece{transform:translateY(-2px)}
-.power-slot.dragging-source .power-piece{visibility:hidden}
-.power-slot.dragging-source{animation:none;box-shadow:inset 0 1px 2px #5d3d292e}
-.token-count{z-index:2;position:absolute;bottom:-1px;right:-2px;min-width:17px;padding:2px 3px;border-radius:7px;background:#f2ddaa;border:1px solid #99752b;font:bold 10px/1 Arial,sans-serif}
-@keyframes token-ready{0%,100%{box-shadow:0 0 0 1.5px #bc7b20,0 0 0 3px #eac45a,0 0 7px #e9a12d7a,inset 0 0 7px #deb55a}50%{box-shadow:0 0 0 2px #8a5413,0 0 0 4px #ffe198,0 0 14px #f6ae2daf,inset 0 0 12px #f9e2a0}}
-@media(prefers-reduced-motion:reduce){.power-slot.playable{animation:none}}
-.board-first-game .board-wrap{width:100%;border-radius:0;z-index:1}
-.board-first-game .board-stage{aspect-ratio:1}
+.match-table{isolation:isolate}
+.board-first-game .board-wrap{width:100%;border-radius:3px;border:1px solid #bdb19b;z-index:1}
+.board-first-game .board-stage{
+  aspect-ratio:4/5;container-type:inline-size;
+  background:#f0e3cc url('/assets/match-clearing.webp') center/100% 100% no-repeat;
+  --tray-top:8.6%;--tray-bottom:91.7%;--tray-width:74%;--tray-height:10%;
+}
 .board-first-game .board{width:94%}
+.match-player{
+  position:absolute;left:50%;transform:translate(-50%,-50%);z-index:8;
+  isolation:isolate;display:flex;align-items:center;gap:clamp(4px,1.3cqw,9px);
+  width:var(--tray-width);height:var(--tray-height);min-width:0;
+  padding:0 clamp(3px,1.3cqw,10px);background:none;
+}
+.match-player.tray-top{top:var(--tray-top)}
+.match-player.tray-bottom{top:var(--tray-bottom)}
+.match-avatar{
+  height:clamp(26px,6.5cqw,43px);width:clamp(25px,6.1cqw,40px);flex:none;
+  display:flex;align-items:center;justify-content:center;background:#a88a6217;
+  border:1px solid #917b5c83;border-radius:45%;padding:3px;cursor:help;overflow:hidden;
+}
+.match-avatar img{display:block;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 1px 1px #4b352d55)}
+.match-avatar:hover{background:#b3986a35}
+.match-identity{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.match-identity b{font-size:clamp(11px,2.65cqw,17px);line-height:1.12;font-weight:normal;white-space:nowrap;color:#4e392a;display:flex;align-items:center;gap:4px;min-width:0}
+.match-name{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.match-identity small{font:clamp(9px,1.8cqw,11px) Arial,sans-serif;color:#695644;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.match-turn-dot{display:inline-block;width:7px;height:7px;flex:none;border-radius:43% 56% 48% 51%;border:1px solid #997f59;background:transparent}
+.match-player.active .match-turn-dot{background:#352d27;border-color:#352d27;outline:1px solid #8b7760;outline-offset:2px}
+.match-player.active .match-identity b{font-weight:600;color:#352d27}
+.placement-pips{display:flex;align-items:center;gap:3px;flex:none}
+.placement-pips i{width:6px;height:6px;border-radius:50%;border:1px solid #977b57;background:transparent}
+.placement-pips .placed{background:#665442;border-color:#665442}
+.token-reserve{display:flex;flex:none;align-items:center;gap:clamp(7px,1.6cqw,11px);max-width:55%;min-width:0;padding:4px}
+.token-reserve:has(.power-slot:nth-child(4)){overflow-x:auto;scrollbar-width:thin;padding:5px}
+.power-slot{
+  position:relative;display:grid;place-items:center;isolation:isolate;flex:none;
+  width:clamp(27px,6.8cqw,46px);height:clamp(27px,6.8cqw,46px);
+  border-radius:48% 52% 49% 51%;border:1px solid #927b5b;background:#a88a622b;
+  box-shadow:inset 0 1px 2px #5d3d292e;padding:2px;color:#66411d;cursor:default;
+}
+.power-slot.filled{cursor:help}
+.power-piece{position:relative;z-index:1;width:100%;height:100%;min-width:0;min-height:0;display:grid;place-items:center;font-size:27px;pointer-events:none}
+.power-piece img{width:100%;height:100%;min-width:0;min-height:0;max-height:100%;object-fit:contain;filter:drop-shadow(0 1px 1px #51341c55)}
+.power-slot.playable{cursor:grab;touch-action:none;border-color:#574732}
+.power-slot.playable::after{
+  content:"";position:absolute;inset:-5px;z-index:3;pointer-events:none;
+  background:repeating-conic-gradient(from var(--charcoal-phase),#292420 0deg 13deg,#655648 13deg 17deg,transparent 17deg 24deg);
+  border-radius:47% 53% 49% 51% / 51% 48% 52% 49%;
+  /* A broken, imperfect charcoal ring, not a halo. */
+  mask:radial-gradient(ellipse,transparent 55%,#000 56% 73%,transparent 74%);
+  animation:charcoal-march .9s linear infinite;
+}
+.power-slot.playable:active{cursor:grabbing}
+.power-slot.token-selected{border-color:#352d27;background:#88765530}
+.power-slot.token-selected::after{background:#342c27;animation:none}
+.power-slot.playable:hover .power-piece{transform:translateY(-1px)}
+.power-slot.dragging-source .power-piece{visibility:hidden}
+.power-slot.dragging-source::after{visibility:hidden;animation:none}
+.token-count{z-index:4;position:absolute;bottom:-1px;right:-2px;min-width:17px;padding:2px 3px;border-radius:7px;background:#f2ddaa;border:1px solid #99752b;font:bold 10px/1 Arial,sans-serif}
+@media(prefers-reduced-motion:reduce){.power-slot.playable::after{animation:none}}
 .tile .action-marker{display:flex;justify-content:center;align-items:center}
 .tile .token-target-marker{width:clamp(17px,29%,36px);height:clamp(17px,29%,36px);top:12%;filter:drop-shadow(0 1px 1px #81542e55)}
 .tile .token-target-marker img{max-width:100%;max-height:100%;object-fit:contain}
@@ -366,7 +409,7 @@ body:has(.board-first-game) footer{padding:10px 0}
 .tile.drag-power-legal.drag-over::before{background:#956328}
 .drag-ghost.power-ghost{width:49px;height:49px;filter:drop-shadow(0 5px 3px #28241e77)}
 .card-power-art{display:inline-block;width:25px;height:25px;object-fit:contain;vertical-align:middle}
-.board-error{position:absolute;z-index:15;bottom:8px;left:50%;max-width:90%;width:max-content;transform:translateX(-50%);border-radius:4px;background:#f8f0e1f2;color:var(--danger);padding:7px 10px;font:12px/1.35 Arial,sans-serif;border:1px solid #c6a58d;pointer-events:none;text-align:center}
+.board-error{position:absolute;z-index:15;bottom:13%;left:50%;max-width:90%;width:max-content;transform:translateX(-50%);border-radius:4px;background:#f8f0e1f2;color:var(--danger);padding:7px 10px;font:12px/1.35 Arial,sans-serif;border:1px solid #c6a58d;pointer-events:none;text-align:center}
 .ability-dialog .ability-dialog-name{display:flex;align-items:center;gap:10px;margin:12px 0}
 .ability-dialog .ability-token-art{display:grid;place-items:center;width:54px;height:54px}
 .ability-dialog .ability-token-art img{width:100%;height:100%;object-fit:contain}
@@ -381,11 +424,7 @@ body:has(.board-first-game) footer{padding:10px 0}
   .match-meta .quiet{padding:6px;font-size:11px}
   .match-meta .code-chip{font-size:10px;padding:4px}
   .match-connection{min-width:14px}
-  .match-player{min-height:64px;padding:7px clamp(23px,9%,44px);gap:6px}
-  .match-avatar{height:43px;width:40px}
-  .match-identity b{font-size:14px}.match-identity small{font-size:10px}
-  .power-slot{width:43px;height:43px}
-  .token-reserve{gap:6px}
-  .token-reserve:has(.power-slot:nth-child(4)){overflow-x:auto;padding:4px 5px;max-width:56%}
+  .match-player{gap:5px}
+  .token-reserve:has(.power-slot:nth-child(4)){overflow-x:auto;max-width:56%;padding:5px}
 }
-@media(max-width:360px){.match-meta .code-chip{display:none}.match-player{gap:4px}.match-turn-dot{width:6px;height:6px}.match-avatar{width:34px;height:40px}}
+@media(max-width:360px){.match-meta .code-chip{display:none}.match-player{gap:3px}.match-turn-dot{width:6px;height:6px}.token-reserve{gap:6px}}

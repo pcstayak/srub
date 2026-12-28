@@ -1,7 +1,11 @@
-# Srub / Сруб — v0.6.8
+# Srub / Сруб — v0.6.9
 
 An original, small Russian/English 1v1 strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The base mechanics are unchanged; v0.6 revises Оберег and adds a full room lifecycle.
+
+## Unified illustrated clearing and charcoal readiness (v0.6.9)
+
+The match now uses a single illustrated scene with embedded bark tablets, one continuous forest floor and quiet scenic details. The active UI controls remain ordinary responsive elements. Instead of gold light, playable pawn cells and ability tokens have substantial marching charcoal outlines (static for reduced motion). The viewer comes first in player lists, match tablets, results and rematch votes; local play keeps seat 0 at the top. Pawn and tablet portrait sizes are reduced. All rules, action targeting and authoritative seat identities are unchanged.
 
 ## Illustrated player trays and physical ability tokens (v0.6.8)
 
