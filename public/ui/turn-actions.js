@@ -1,9 +1,8 @@
-// One presentation model for both interaction styles. The rule engine remains
-// authoritative; each option carries the existing room operation and payload.
+// Presentation-only legal-action model. Each option carries the existing,
+// authoritative room operation and payload. A reserve token filters the
+// action list; without one, placement/movement/construction remain default.
 import {legalPlacements,legalMoves,legalBuilds,isWinningMove} from '../rules.js';
-
-export const ACTION_STYLE_KEY='srub-action-style';
-export const normalizeActionStyle=style=>style==='action'?'action':'tile';
+import {playablePowerTargets} from './power-tray.js';
 
 export function turnActions(state,canAct,figure=null,buildActions){
   if(!canAct)return [];
@@ -25,26 +24,24 @@ export function turnActions(state,canAct,figure=null,buildActions){
   return [];
 }
 
-export function groupTurnActions(options,style='tile',selectedGroup=null){
-  const groups=new Map();
-  for(const option of options){
-    if(!groups.has(option.group))groups.set(option.group,[]);
-    groups.get(option.group).push(option);
-  }
-  const selection=groups.has(selectedGroup)?selectedGroup:groups.keys().next().value??null;
-  const visible=normalizeActionStyle(style)==='action'&&selection?groups.get(selection):options;
+export function targetMap(options){
   const targets=new Map();
-  for(const option of visible){
+  for(const option of options){
     if(!targets.has(option.target))targets.set(option.target,[]);
     targets.get(option.target).push(option);
   }
-  return {groups,selection,targets};
+  return targets;
 }
 
-// An ambiguous click/drop is a choice, never a committed move. In particular
-// action-first only narrows the existing options, not rule-engine legality.
-export function targetIntent(options,target){
-  const choices=options.get(target)??[];
+export function targetingModel(options,selectedPower=null){
+  const visible=selectedPower?playablePowerTargets(options,selectedPower):options.filter(option=>!option.powerId);
+  return {targets:targetMap(visible),powerTargets:targetMap(options.filter(option=>option.powerId))};
+}
+
+// Never commit an ambiguous option silently. Existing movement and powers
+// each yield exactly one action per target after choosing the piece.
+export function targetIntent(targets,target){
+  const choices=targets.get(target)??[];
   if(choices.length===0)return {kind:'none'};
   if(choices.length===1)return {kind:'commit',action:choices[0]};
   return {kind:'choose',choices};

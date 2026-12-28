@@ -4,9 +4,10 @@ import {ART,buildingLabel,constructionLabel} from './art/catalog.js';
 import {createLobby,joinLobby,advanceRoom,roomAction} from './room-flow.js';
 import {routeMarkers,routeEdges} from './art/route-markers.js';
 import {translate,normalizeLocale,LOCALE_KEY} from './i18n.js';
-import {createMovePreview,moveDisplayState} from './ui/move-preview.js';
+import {createMovePreview,createBuildPreview,moveDisplayState} from './ui/move-preview.js';
 import {actionablePawnTiles} from './ui/actionable-pawns.js';
-import {ACTION_STYLE_KEY,normalizeActionStyle,turnActions,groupTurnActions,targetIntent} from './ui/turn-actions.js';
+import {turnActions,targetingModel,targetIntent} from './ui/turn-actions.js';
+import {powerTray,playablePowerTargets} from './ui/power-tray.js';
 import {characterCard} from './ui/character-card.js';
 import {renderCharacterTree,graphHasCharacter} from './ui/character-tree.js';
 const DEMO=false; // Standalone demo build sets this to true.
@@ -16,8 +17,8 @@ document.getElementById('rulesButton').onclick=()=>dlg.showModal();
 for(const id of ['closeRules','understood'])document.getElementById(id).onclick=()=>dlg.close();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let locale='ru',actionStyle='tile';
-try{locale=normalizeLocale(localStorage.getItem(LOCALE_KEY));actionStyle=normalizeActionStyle(localStorage.getItem(ACTION_STYLE_KEY));}catch{}
+let locale='ru';
+try{locale=normalizeLocale(localStorage.getItem(LOCALE_KEY));}catch{}
 const t=source=>translate(locale,source);
 function renderChrome(){
   document.documentElement.lang=locale;
@@ -38,11 +39,12 @@ for(const button of document.querySelectorAll('[data-language]'))button.addEvent
 renderChrome();
 const invite=new URLSearchParams(location.search).get('code')?.toUpperCase()??'';
 let name='', secondName='', codeInput=invite;
-let session=null, room=null, state=null, revision=0, local=false, figure=null, selectedActionGroup=null, actionChoice=null, pending=false, error='', timer=null, countdownTimer=null, serverOffset=0, connection='online', epoch=0, treeSeat=null, cardId=null;
+let session=null, room=null, state=null, revision=0, local=false, figure=null, selectedToken=null, pending=false, error='', timer=null, countdownTimer=null, serverOffset=0, connection='online', epoch=0, treeSeat=null, cardId=null;
 const SESSION_KEY='srub-v6-session';
-let restoreState=null,movePreview=null;
+let restoreState=null,movePreview=null,tokenHint=null,inventoryKey=null,inventoryLayouts=[null,null];
 function storeSession(){try{if(session)localStorage.setItem(SESSION_KEY,JSON.stringify(session));else localStorage.removeItem(SESSION_KEY);}catch{}}
-function resetSelection(){figure=null;selectedActionGroup=null;actionChoice=null;}
+function resetSelection(){figure=null;selectedToken=null;}
+function resetInventory(){inventoryKey=null;inventoryLayouts=[null,null];tokenHint=null;}
 function resetTreeView(){treeSeat=null;cardId=null;}
 function charges(info){return info?.remaining===null?'∞':`${info?.remaining??0}/${info?.maxUses??0}`;}
 function bind(id,event,fn){const el=$(id);if(el)el.addEventListener(event,fn);}
@@ -71,7 +73,7 @@ function renderLobby(){
 }
 function startLocal(){
   local=true;room=joinLobby(createLobby(name.trim().slice(0,24)||t('Игрок 1'),Math.random()<.5?0:1),secondName.trim().slice(0,24)||t('Игрок 2'));
-  state=null;revision=0;error='';resetTreeView();resetSelection();render();
+  state=null;revision=0;error='';resetInventory();resetTreeView();resetSelection();render();
 }
 function connectionText(){return connection==='offline'?t('Нет связи. Восстанавливаем…'):pending?t('Сохраняем…'):'';}
 function roomToolbar(){
@@ -166,7 +168,7 @@ function renderCharacterCard(){
     <header class="character-heading"><div><h2 id="characterTitle" tabindex="-1">${esc(card.name)}</h2><p>${esc(card.subtitle)}</p></div><span class="character-sigil" aria-hidden="true">${esc(card.symbol)}</span></header>
     <div class="character-content"><img class="character-portrait" src="${esc(card.portrait)}" width="752" height="1009" alt="${esc(card.portraitAlt)}" draggable="false">
       <div class="character-details">
-        <section class="character-ability"><div class="character-ability-heading"><h3><span aria-hidden="true">${esc(card.powerIcon)}</span> ${esc(card.powerName)}</h3><span class="character-uses">${esc(card.powerUses)}</span></div><p>${esc(card.powerDescription)}</p></section>
+        <section class="character-ability"><div class="character-ability-heading"><h3><span aria-hidden="true">${card.powerArtwork?`<img class="card-power-art" src="${esc(card.powerArtwork)}" alt="">` :esc(card.powerIcon)}</span> ${esc(card.powerName)}</h3><span class="character-uses">${esc(card.powerUses)}</span></div><p>${esc(card.powerDescription)}</p></section>
         <section class="character-section character-lore"><h3>${t('В мире Сруба')}</h3><p>${esc(card.lore)}</p></section>
         <section class="character-section character-history"><h3>${t('Белорусские поверья')}</h3><p>${esc(card.history)}</p><a class="character-source" href="${esc(card.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(card.sourceLabel)}</a></section>
       </div>
@@ -218,14 +220,16 @@ async function submit(op,data={},actingSeat=null){
   if(pending)return false;
   // Commit the drop visually before removing its drag ghost. The server still
   // owns the real state, revision, turn and victory; inputs stay locked meanwhile.
-  movePreview=op==='move'?createMovePreview(state,actingSeat??(local?state.turn:session.seat),data.figure,data.move,revision):null;
-  actionChoice=null;pending=true;error='';clearTimeout(timer);render();
+  const seat=actingSeat??(local?state?.turn:session?.seat);
+  movePreview=op==='move'?createMovePreview(state,seat,data.figure,data.move,revision):op==='build'?createBuildPreview(state,seat,data.target,data.powerId??null,revision):null;
+  tokenHint=op==='build'&&data.powerId&&selectedToken?.powerId===data.powerId?{...selectedToken}:null;
+  selectedToken=null;pending=true;error='';clearTimeout(timer);render();
   if(local){
     try{
       const previousPhase=room.phase;
       room=roomAction(room,actingSeat??state?.turn??0,op,data);
       state=room.game;revision++;resetSelection();if(room.phase!==previousPhase||!['lobby','results'].includes(room.phase))resetTreeView();return true;
-    }catch(e){error=e.message;return false;}finally{pending=false;movePreview=null;render();}
+    }catch(e){error=e.message;return false;}finally{pending=false;movePreview=null;render();tokenHint=null;}
   }
   const marker=epoch;
   try{
@@ -247,10 +251,10 @@ async function submit(op,data={},actingSeat=null){
       }
     }
   }catch(e){if(marker===epoch)error=e.message;return false;}
-  finally{if(marker===epoch){pending=false;movePreview=null;render();schedule();}}
+  finally{if(marker===epoch){pending=false;movePreview=null;render();tokenHint=null;schedule();}}
 }
 function leave(){
-  restoreState=null;movePreview=null;epoch++;clearTimeout(timer);clearInterval(countdownTimer);session=null;room=null;state=null;local=false;pending=false;revision=0;resetTreeView();serverOffset=0;resetSelection();storeSession();error='';connection='online';codeInput='';
+  restoreState=null;movePreview=null;epoch++;resetInventory();clearTimeout(timer);clearInterval(countdownTimer);session=null;room=null;state=null;local=false;pending=false;revision=0;resetTreeView();serverOffset=0;resetSelection();storeSession();error='';connection='online';codeInput='';
   if(location.search)history.replaceState(null,'',location.pathname);
 }
 async function exitRoom(){
@@ -261,40 +265,66 @@ async function exitRoom(){
 async function copy(value,id){
   try{await navigator.clipboard.writeText(value);const el=$(id);if(el)el.textContent=t('Скопировано ✓');}catch{window.prompt(t('Скопируйте:'),value);}
 }
-// Drag and click share identical server-authoritative move validation.
+// Drag and click consume the same server-authoritative action options.
 let drag=null,suppressClickUntil=0;
-// A fresh intentional pointer press clears the synthetic post-drag click guard.
 document.addEventListener('pointerdown',()=>{suppressClickUntil=0;},true);
+function canInteract(){
+  return Boolean(state&&['placing','playing'].includes(state.status)&&!pending&&(local||session?.seat===state.turn));
+}
+function currentOptions(actingFigure=figure){
+  return turnActions(state,canInteract(),actingFigure);
+}
+function powerArt(powerId){
+  const art=ART.powerToken[powerId];
+  return art?`<img src="${esc(art)}" alt="" draggable="false">`:esc(POWERS[powerId]?.icon??'✦');
+}
 function clearDrag(){
   if(!drag)return;
   drag.ghost?.remove();drag.source?.classList.remove('dragging-source');
-  for(const el of app.querySelectorAll('.drag-legal,.drag-over,.drag-winning'))el.classList.remove('drag-legal','drag-over','drag-winning');
+  app.querySelector('.board')?.classList.remove('power-dragging');
+  for(const el of app.querySelectorAll('.drag-legal,.drag-over,.drag-winning,.drag-power-legal'))el.classList.remove('drag-legal','drag-over','drag-winning','drag-power-legal');
+  for(const el of app.querySelectorAll('.drag-power-marker'))el.remove();
   drag=null;
 }
-function beginDrag(e,owner,source){
-  if(pending||actionChoice||e.button!==0||!e.isPrimary)return;
+function startDrag(e,source,details,targets){
+  if(pending||e.button!==0||!e.isPrimary||!targets.size)return;
   clearDrag();
-  const options=turnActions(state,true,owner.figure),model=groupTurnActions(options,actionStyle,selectedActionGroup);
-  const valid=[...model.targets.keys()];
-  if(!valid.length)return;
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,owner,source,valid,targets:model.targets,active:false,revision};
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,source,targets,active:false,revision,...details};
+}
+function beginDrag(e,owner,source){
+  if(!canInteract()||state.phase!=='move'||owner?.seat!==state.turn)return;
+  const model=targetingModel(currentOptions(owner.figure));
+  startDrag(e,source,{kind:'pawn',owner},model.targets);
+}
+function beginTokenDrag(e,token,source){
+  if(!canInteract()||state.turn!==token.seat||!inventoryLayouts[token.seat]?.occupied[token.slot])return;
+  const model=targetingModel(currentOptions(),token.powerId);
+  startDrag(e,source,{kind:'power',token},model.targets);
 }
 function tileAtPoint(e){return document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-cell]');}
-function dragTarget(e){
-  const el=tileAtPoint(e);
-  return el&&drag?.valid.includes(el.dataset.cell)?el:null;
-}
+function dragTarget(e){const el=tileAtPoint(e);return el&&drag?.targets.has(el.dataset.cell)?el:null;}
 document.addEventListener('pointermove',e=>{
   if(!drag||drag.id!==e.pointerId)return;
   if(!drag.active&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return;
   if(!drag.active){
     drag.active=true;drag.source.classList.add('dragging-source');
-    const g=CREATURES[state.players[drag.owner.seat].god];const ghost=document.createElement('div');
-    ghost.className='drag-ghost '+g.color;ghost.innerHTML=`<img src="${ART.pawn[state.players[drag.owner.seat].god]}" alt="" draggable="false">`;
+    const ghost=document.createElement('div');
+    if(drag.kind==='power'){
+      ghost.className='drag-ghost power-ghost';ghost.innerHTML=powerArt(drag.token.powerId);
+      app.querySelector('.board')?.classList.add('power-dragging');
+    }else{
+      ghost.className='drag-ghost';ghost.innerHTML=`<img src="${ART.pawn[state.players[drag.owner.seat].god]}" alt="" draggable="false">`;
+    }
     document.body.append(ghost);drag.ghost=ghost;
-    for(const el of app.querySelectorAll('[data-cell]'))if(drag.valid.includes(el.dataset.cell)){
-      el.classList.add('drag-legal');
-      if(drag.targets.get(el.dataset.cell)?.some(action=>action.winning))el.classList.add('drag-winning');
+    for(const el of app.querySelectorAll('[data-cell]'))if(drag.targets.has(el.dataset.cell)){
+      if(drag.kind==='power'){
+        el.classList.add('drag-power-legal');
+        const marker=document.createElement('span');marker.className='action-marker drag-power-marker token-target-marker';marker.innerHTML=powerArt(drag.token.powerId);
+        el.querySelector('.tile-body').append(marker);
+      }else{
+        el.classList.add('drag-legal');
+        if(drag.targets.get(el.dataset.cell)?.some(action=>action.winning))el.classList.add('drag-winning');
+      }
     }
   }
   e.preventDefault();
@@ -307,60 +337,61 @@ document.addEventListener('pointerup',e=>{
   const d=drag;if(!d.active){clearDrag();return;}
   const hovered=tileAtPoint(e)?.dataset.cell,target=dragTarget(e)?.dataset.cell;
   suppressClickUntil=performance.now()+350;
-  if(d.revision!==revision||pending){clearDrag();return;}
-  if(target){figure=d.owner.figure;selectTarget(d.targets,target);}
+  if(d.revision!==revision||!canInteract()){clearDrag();return;}
+  if(d.kind==='power'){
+    if(target){selectedToken=d.token;selectTarget(d.targets,target);}
+    else{clearDrag();selectedToken=null;error='';renderGame();}
+  }else if(target){figure=d.owner.figure;selectTarget(d.targets,target);}
   else{clearDrag();figure=d.owner.figure;error=hovered&&hovered!==d.source.dataset.cell?moveBlockReason(state,state.turn,figure,hovered)??'':'';renderGame();}
 });
 document.addEventListener('pointercancel',clearDrag);
 window.addEventListener('blur',clearDrag);
-// The match is board-first. Persistent UI is limited to player identity,
-// charges, turn state and a temporary experiment switch. Both targeting
-// interfaces dispatch the same existing room operations.
-function actionIcon(group,large=false){
-  if(group==='build')return large?'<img src="'+ART.lastAction.build+'" alt="" draggable="false">':'+';
-  if(group==='move')return '➜';
-  if(group==='place')return '＋';
-  const power=POWERS[group.slice(6)];
-  return esc(power?.icon??'✦');
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&(selectedToken||drag)){
+    const wasSelected=selectedToken;clearDrag();selectedToken=null;error='';renderGame();
+    if(wasSelected)app.querySelector(`[data-token-seat="${wasSelected.seat}"][data-token-slot="${wasSelected.slot}"]`)?.focus({preventScroll:true});
+  }
+});
+
+// Display the real, illustrated pieces as a reserve, rather than abstract
+// ability buttons. The count is always authoritative, including on reload;
+// only the choice of which identical well remains occupied is local.
+function reconcileInventories(displayState){
+  const key=`${epoch}:${room.matchNumber}:${state.players.map(p=>p.god).join(',')}`;
+  if(inventoryKey!==key){inventoryKey=key;inventoryLayouts=[null,null];}
+  return state.players.map((_,seat)=>{
+    const prefer=tokenHint?.seat===seat?tokenHint.slot:null;
+    inventoryLayouts[seat]=powerTray(powerInfo(state,seat),inventoryLayouts[seat],prefer);
+    return powerTray(powerInfo(displayState,seat),inventoryLayouts[seat],prefer);
+  });
 }
-function groupName(group){
-  if(group==='build')return t('Строительство');
-  if(group==='move')return t('Переход');
-  if(group==='place')return t('Поставить духа');
-  return t(POWERS[group.slice(6)]?.name??'Способность');
-}
-function optionName(action){
-  if(action.op==='build')return t(action.powerId?POWERS[action.powerId].actionLabel:constructionLabel(state.board[action.target]));
-  if(action.winning)return t('Вселиться — победа');
-  return groupName(action.group);
-}
-function chargePips(info){
-  const label=esc(charges(info));
-  if(info.remaining===null||info.maxUses>8)return '<span class="charge-count" aria-hidden="true">'+label+'</span>';
-  return '<span class="charge-pips" aria-hidden="true">'+Array.from({length:info.maxUses},(_,n)=>'<i class="'+(n<info.remaining?'charged':'spent')+'"></i>').join('')+'</span>';
-}
-function actionDock(model){
-  if(actionStyle!=='action'||model.groups.size<2)return '';
-  return '<div class="action-dock" role="group" aria-label="'+t('Выбор действия')+'">'+[...model.groups.keys()].map(group=>'<button type="button" class="dock-action '+(model.selection===group?'chosen':'')+'" data-action-group="'+esc(group)+'" title="'+esc(groupName(group))+'" aria-label="'+esc(groupName(group))+'" aria-pressed="'+(model.selection===group)+'">'+actionIcon(group,true)+'</button>').join('')+'</div>';
-}
-function matchPlayer(p,i,model){
+function matchPlayer(p,i,inventory,options,position){
   const g=CREATURES[p.god],info=powerInfo(state,i),active=['placing','playing'].includes(state.status)&&state.turn===i;
   const you=!local&&i===session.seat;
-  const powerLabel=esc(t(info.power.name)+' · '+charges(info));
+  const ready=active&&playablePowerTargets(options,info.power.id).length>0;
+  const powerLabel=t(info.power.name)+' · '+(inventory.count===null?'∞':inventory.count+'/'+info.maxUses);
+  const tokenList=inventory.occupied.map((occupied,slot)=>{
+    const chosen=selectedToken?.seat===i&&selectedToken.slot===slot;
+    const label=powerLabel+' · '+t(occupied?(ready?'Можно применить':'Справка о способности'):'Использовано');
+    return occupied?`<button type="button" class="power-slot filled ${ready?'playable':''} ${chosen?'token-selected':''}" data-token-seat="${i}" data-token-slot="${slot}" data-power-id="${info.power.id}" aria-label="${esc(label)}" aria-pressed="${chosen}" title="${esc(label)}"><span class="power-piece">${powerArt(info.power.id)}</span>${inventory.stacked?`<span class="token-count">${inventory.count===null?'∞':inventory.count}</span>`:''}</button>`:`<span class="power-slot empty" aria-label="${esc(label)}" title="${esc(label)}">${inventory.stacked?`<span class="token-count">0</span>`:''}</span>`;
+  }).join('');
   const placement=state.status==='placing'?'<span class="placement-pips" aria-label="'+esc(state.positions[i].length+'/2')+'">'+[0,1].map(n=>'<i class="'+(n<state.positions[i].length?'placed':'')+'"></i>').join('')+'</span>':'';
-  return `<div class="match-player ${active?'active':''}" data-match-seat="${i}">
-    <span class="match-turn-dot" aria-label="${t(active?'Сейчас ходит':'Ожидает')}" title="${t(active?'Сейчас ходит':'Ожидает')}"></span>
-    <span class="match-avatar ${g.color}"><img src="${ART.pawn[p.god]}" alt="" draggable="false"></span>
-    <div class="match-identity"><b title="${esc(p.name)}">${esc(p.name)}${you?' <span class="muted">'+t('(вы)')+'</span>':''}</b><small>${t(g.name)}</small></div>
-    ${placement}${active?actionDock(model):''}
-    <button type="button" class="match-power" data-power-info="${i}" aria-label="${powerLabel}" title="${powerLabel}"><span class="match-power-symbol">${esc(info.power.icon)}</span>${chargePips(info)}</button>
+  return `<div class="match-player tray-${position} ${g.color} ${active?'active':''}" data-match-seat="${i}">
+    <button type="button" class="match-avatar" data-power-info="${i}" title="${esc(t(info.power.name))}" aria-label="${esc(t('Справка о способности')+': '+t(info.power.name))}"><img src="${ART.pawn[p.god]}" alt="" draggable="false"></button>
+    <div class="match-identity"><b title="${esc(p.name)}"><span class="match-turn-dot" aria-label="${t(active?'Сейчас ходит':'Ожидает')}"></span>${esc(p.name)}${you?' <span class="muted">'+t('(вы)')+'</span>':''}</b><small>${t(g.name)}</small></div>
+    ${placement}<div class="token-reserve" role="group" aria-label="${esc(powerLabel)}">${tokenList}</div>
   </div>`;
 }
 function openPowerInfo(seat){
   const p=state?.players[seat];if(!p)return;
   const info=powerInfo(state,seat),dialog=$('abilityDialog');
-  dialog.innerHTML=`<div class="dialog-top"><h2>${esc(t(info.power.name))}</h2><button class="quiet" id="closeAbility" aria-label="${t('Закрыть')}">✕</button></div><div class="ability-dialog-name"><img src="${ART.pawn[p.god]}" alt=""><div><b>${esc(t(CREATURES[p.god].name))}</b><small>${esc(charges(info))}</small></div></div><p>${esc(t(info.power.description))}</p>`;
+  dialog.innerHTML=`<div class="dialog-top"><h2>${esc(t(info.power.name))}</h2><button class="quiet" id="closeAbility" aria-label="${t('Закрыть')}">✕</button></div><div class="ability-dialog-name"><span class="ability-token-art">${powerArt(info.power.id)}</span><div><b>${esc(t(CREATURES[p.god].name))}</b><small>${esc(charges(info))}</small></div></div><p>${esc(t(info.power.description))}</p>`;
   bind('closeAbility','click',()=>dialog.close());dialog.showModal();
+}
+function optionName(action,c){
+  if(action.op==='build')return t(action.powerId?POWERS[action.powerId].actionLabel:constructionLabel(c));
+  if(action.winning)return t('Вселиться — победа');
+  return t(action.op==='place'?'Поставить духа':'Можно перейти');
 }
 function towerHTML(c){
   if(!c.height)return '';
@@ -372,91 +403,62 @@ function tileHTML(id,c,ours,model,lastMarkers,displayState,actionableTiles){
   const canPlace=options.some(a=>a.op==='place'),canMove=options.some(a=>a.op==='move'),canBuild=options.some(a=>a.op==='build');
   const selectable=ours&&state.phase==='move'&&owner?.seat===state.turn;
   const actionable=actionableTiles.has(id),immobile=selectable&&!actionable;
-  const effectList=effectsAt(state,id),effect=effectList[0];
+  const effectList=effectsAt(displayState,id),effect=effectList[0];
   const win=options.some(a=>a.winning),powerOnly=canBuild&&options.every(a=>a.powerId);
   const selected=selectable&&owner.figure===figure;
   const markers=lastMarkers.get(id)??[],built=markers.some(m=>m.kind==='build');
-  const justMoved=displayState.pendingMove?.move===id,choosing=actionChoice?.target===id;
-  const classes=['tile',c.roof?'roofed':'',selectable?'selectable':'',actionable?'actionable-pawn':'',immobile?'immobile':'',canPlace?'placeable':'',canMove?'legal':'',canBuild?'buildable':'',win?'winning':'',selected?'selected':'',justMoved?'moving-figure':'',built?'last-build':'',effect?'effect-'+effect.kind:'',powerOnly?'power-target':'',options.length>1?'multiple-actions':'',choosing?'action-choice-target':''].filter(Boolean).join(' ');
-  const label=[t(buildingLabel(c)),g?t(g.name):'',selectable?(immobile?t('Дух не может перейти'):t('Выбрать духа')):'',...options.map(optionName),...effectList.map(e=>t(e.label)),built?t('Последнее действие строительства'):''].filter(Boolean).join(', ');
-  const markerFor=a=>a.op==='move'?(a.winning?'★':'•'):a.op==='place'?'＋':a.powerId?actionIcon(a.group):c.height===3?'×':c.height===2?'⌂':'+';
-  const marker=options.length?`<span aria-hidden="true" class="action-marker ${canMove?'move-marker-v3':''} ${options.length>1?'multiple-markers':''}">${options.map(a=>`<span class="${a.powerId?'power-marker':''}">${markerFor(a)}</span>`).join('')}</span>`:'';
-  return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''} ${options.length>1?'aria-haspopup="true" aria-expanded="'+choosing+'"':''}><span class="tile-surface"></span>${towerHTML(c)}${effect?.kind==='windfall'?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color}"><img src="${ART.pawn[state.players[owner.seat].god]}" alt="" draggable="false"></span>`:''}${marker}${effect?.kind==='ward'?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
+  const justMoved=displayState.pendingMove?.move===id;
+  const classes=['tile',c.roof?'roofed':'',selectable?'selectable':'',actionable?'actionable-pawn':'',immobile?'immobile':'',canPlace?'placeable':'',canMove?'legal':'',canBuild?'buildable':'',win?'winning':'',selected?'selected':'',justMoved?'moving-figure':'',built?'last-build':'',effect?'effect-'+effect.kind:'',powerOnly?'power-target':''].filter(Boolean).join(' ');
+  const label=[t(buildingLabel(c)),g?t(g.name):'',selectable?(immobile?t('Дух не может перейти'):t('Выбрать духа')):'',...options.map(a=>optionName(a,c)),...effectList.map(e=>t(e.label)),built?t('Последнее действие строительства'):''].filter(Boolean).join(', ');
+  const markerFor=a=>a.op==='move'?(a.winning?'★':'•'):a.op==='place'?'＋':a.powerId?powerArt(a.powerId):c.height===3?'×':c.height===2?'⌂':'+';
+  const marker=options.length?`<span aria-hidden="true" class="action-marker ${canMove?'move-marker-v3':''} ${powerOnly?'token-target-marker':''}">${options.map(markerFor).join('')}</span>`:'';
+  return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''}><span class="tile-surface"></span>${towerHTML(c)}${effect?.kind==='windfall'?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color}"><img src="${ART.pawn[state.players[owner.seat].god]}" alt="" draggable="false"></span>`:''}${marker}${effect?.kind==='ward'?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
 }
 function selectTarget(targets,id){
   const intent=targetIntent(targets,id);
-  if(intent.kind==='commit'){submit(intent.action.op,intent.action.data);return;}
-  if(intent.kind==='choose'){actionChoice={target:id,revision};error='';renderGame(true);}
+  if(intent.kind==='commit')submit(intent.action.op,intent.action.data);
 }
-function cancelChoice(restoreFocus=false){
-  const target=actionChoice?.target;actionChoice=null;renderGame();
-  if(restoreFocus&&target)app.querySelector('[data-cell="'+CSS.escape(target)+'"]')?.focus();
-}
-// An outside tap dismisses the choice without committing a different tile.
-// Escape returns keyboard focus to the tile which opened the chooser.
-document.addEventListener('click',e=>{
-  if(actionChoice&&!e.target.closest('.tile-action-menu')){
-    e.preventDefault();e.stopImmediatePropagation();cancelChoice();
-  }
-},true);
-document.addEventListener('keydown',e=>{
-  if(actionChoice&&e.key==='Escape'){e.preventDefault();cancelChoice(true);}
-});
-function menuHTML(choices){
-  return `<div class="tile-action-menu" role="group" aria-label="${t('Выбор действия')}">${choices.map((a,i)=>`<button type="button" data-choice="${i}" class="tile-action-button ${a.powerId?'power-choice':''}" title="${esc(optionName(a))}" aria-label="${esc(optionName(a))}">${actionIcon(a.group,true)}</button>`).join('')}</div>`;
-}
-function positionChoice(){
-  if(!actionChoice)return;
-  const stage=app.querySelector('.board-stage'),menu=app.querySelector('.tile-action-menu'),tile=app.querySelector('[data-cell="'+CSS.escape(actionChoice.target)+'"]');
-  if(!stage||!menu||!tile)return;
-  const box=stage.getBoundingClientRect(),anchor=tile.getBoundingClientRect(),popup=menu.getBoundingClientRect(),gap=5;
-  const clamp=(value,min,max)=>Math.max(min,Math.min(value,max));
-  menu.style.left=clamp(anchor.left-box.left+(anchor.width-popup.width)/2,6,box.width-popup.width-6)+'px';
-  const above=anchor.top-box.top-popup.height-gap;
-  menu.style.top=clamp(above>=6?above:anchor.bottom-box.top+gap,6,box.height-popup.height-6)+'px';
-}
-window.addEventListener('resize',positionChoice);
-function renderGame(focusChoice=false){
+function renderGame(){
   clearDrag();
-  const active=['placing','playing'].includes(state.status),ours=active&&(local||session.seat===state.turn),canAct=ours&&!pending;
-  const allBuildActions=canAct?legalBuilds(state):[];
+  const canAct=canInteract(),allBuildActions=canAct?legalBuilds(state):[];
+  const options=turnActions(state,canAct,figure,allBuildActions);
+  if(selectedToken&&(!canAct||selectedToken.seat!==state.turn||!playablePowerTargets(options,selectedToken.powerId).length))selectedToken=null;
   const actionableTiles=actionablePawnTiles(state,canAct,allBuildActions);
-  const model=groupTurnActions(turnActions(state,canAct,figure,allBuildActions),actionStyle,selectedActionGroup);
-  selectedActionGroup=model.selection;
-  let choices=actionChoice&&actionChoice.revision===revision&&canAct?model.targets.get(actionChoice.target)??[]:[];
-  if(choices.length<2){actionChoice=null;choices=[];}
+  const model=targetingModel(options,selectedToken?.powerId);
   const displayState=moveDisplayState(state,revision,movePreview);
+  const inventories=reconcileInventories(displayState);
   const displayLast=displayState.pendingMove??displayState.last;
   const lastMarkers=routeMarkers(displayLast),edges=routeEdges(displayLast);
   const bottomSeat=local?0:session.seat,topSeat=1-bottomSeat;
   const connectionLabel=local?t('Локально'):connection==='offline'?t('Нет связи. Восстанавливаем…'):pending?t('Сохраняем…'):t('Онлайн');
   const turnLabel=state.status==='placing'?t('Расстановка духов'):t('Ход ')+state.turnNumber;
-  app.innerHTML=`<section class="game board-first-game"><div class="game-top match-toolbar"><div class="match-tools"><span class="match-turn-number" title="${esc(turnLabel)}" aria-label="${esc(turnLabel)}">${state.status==='placing'?'◈':'#'+state.turnNumber}</span><div class="action-style-switch" role="group" aria-label="${t('Режим выбора действия')}"><button type="button" data-action-style="tile" aria-pressed="${actionStyle==='tile'}" title="${t('Сначала клетка')}" ${pending?'disabled':''}>${t('Клетка')}</button><button type="button" data-action-style="action" aria-pressed="${actionStyle==='action'}" title="${t('Сначала действие')}" ${pending?'disabled':''}>${t('Действие')}</button></div></div><div class="match-meta"><span class="match-connection ${connection==='offline'?'offline':''} ${pending?'syncing':''}" aria-label="${esc(connectionLabel)}" title="${esc(connectionLabel)}"><i></i></span>${!local?`<span class="code-chip">${esc(session.code)}</span>`:''}<button class="quiet danger" id="resign" ${pending?'disabled':''}>${t('Сдаться')}</button></div></div>
-  <div class="match-table">${matchPlayer(state.players[topSeat],topSeat,model)}
-    <div class="board-wrap ${pending?'busy':''}"><div class="board-stage"><div class="board" aria-label="${t('Игровое поле')}">${Object.entries(state.board).map(([id,c])=>tileHTML(id,c,canAct,model,lastMarkers,displayState,actionableTiles)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div></div>${choices.length?menuHTML(choices):''}${error?`<div class="board-error" role="alert">${esc(t(error))}</div>`:''}</div></div>
-    ${matchPlayer(state.players[bottomSeat],bottomSeat,model)}</div></section>`;
+  app.innerHTML=`<section class="game board-first-game"><div class="game-top match-toolbar"><div class="match-tools"><span class="match-turn-number" title="${esc(turnLabel)}" aria-label="${esc(turnLabel)}">${state.status==='placing'?'◈':'#'+state.turnNumber}</span></div><div class="match-meta"><span class="match-connection ${connection==='offline'?'offline':''} ${pending?'syncing':''}" aria-label="${esc(connectionLabel)}" title="${esc(connectionLabel)}"><i></i></span>${!local?`<span class="code-chip">${esc(session.code)}</span>`:''}<button class="quiet danger" id="resign" ${pending?'disabled':''}>${t('Сдаться')}</button></div></div>
+  <div class="match-table">${matchPlayer(state.players[topSeat],topSeat,inventories[topSeat],options,'top')}
+    <div class="board-wrap ${pending?'busy':''}"><div class="board-stage"><div class="board" aria-label="${t('Игровое поле')}">${Object.entries(displayState.board).map(([id,c])=>tileHTML(id,c,canAct,model,lastMarkers,displayState,actionableTiles)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div></div>${error?`<div class="board-error" role="alert">${esc(t(error))}</div>`:''}</div></div>
+    ${matchPlayer(state.players[bottomSeat],bottomSeat,inventories[bottomSeat],options,'bottom')}</div></section>`;
   for(const tile of app.querySelectorAll('[data-cell]')){
     const id=tile.dataset.cell,owner=occupiedBy(state,id);
     tile.onclick=()=>{
       if(!canAct||pending||performance.now()<suppressClickUntil)return;
-      if(state.phase==='move'&&owner?.seat===state.turn){figure=owner.figure;selectedActionGroup=null;error='';renderGame();}
+      if(state.phase==='move'&&owner?.seat===state.turn){figure=owner.figure;error='';renderGame();}
       else if(model.targets.has(id))selectTarget(model.targets,id);
+      else if(selectedToken){selectedToken=null;error='';renderGame();}
       else if(state.phase==='move'&&figure!==null){error=moveBlockReason(state,state.turn,figure,id)??'';renderGame();}
     };
     if(tile.classList.contains('selectable'))tile.onpointerdown=e=>beginDrag(e,owner,tile);
   }
-  for(const button of app.querySelectorAll('[data-action-style]'))button.onclick=()=>{
-    actionStyle=normalizeActionStyle(button.dataset.actionStyle);
-    try{localStorage.setItem(ACTION_STYLE_KEY,actionStyle);}catch{}
-    selectedActionGroup=null;actionChoice=null;error='';renderGame();
-  };
-  for(const button of app.querySelectorAll('[data-action-group]'))button.onclick=()=>{selectedActionGroup=button.dataset.actionGroup;actionChoice=null;error='';renderGame();};
+  for(const button of app.querySelectorAll('[data-token-seat]')){
+    const token={seat:Number(button.dataset.tokenSeat),slot:Number(button.dataset.tokenSlot),powerId:button.dataset.powerId};
+    const ready=button.classList.contains('playable');
+    button.onclick=()=>{
+      if(pending||performance.now()<suppressClickUntil)return;
+      if(!ready){openPowerInfo(token.seat);return;}
+      const chosen=selectedToken?.seat===token.seat&&selectedToken.slot===token.slot;
+      selectedToken=chosen?null:token;error='';renderGame();
+    };
+    if(ready)button.onpointerdown=e=>beginTokenDrag(e,token,button);
+  }
   for(const button of app.querySelectorAll('[data-power-info]'))button.onclick=()=>openPowerInfo(Number(button.dataset.powerInfo));
-  for(const button of app.querySelectorAll('[data-choice]'))button.onclick=()=>{
-    if(pending||actionChoice?.revision!==revision)return;
-    const action=choices[Number(button.dataset.choice)];if(action)submit(action.op,action.data);
-  };
-  positionChoice();if(focusChoice)app.querySelector('.tile-action-button')?.focus({preventScroll:true});
   bind('resign','click',()=>{if(!pending&&confirm(t('Вы точно хотите сдаться?')))submit('resign');});
 }
 function render(){clearDrag();clearInterval(countdownTimer);if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(['lobby','results'].includes(room.phase)&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(room.phase==='results')renderResults();else if(room.phase==='game')renderGame();else renderRoomLobby();}

@@ -1,13 +1,19 @@
-# Srub / Сруб — v0.6.7
+# Srub / Сруб — v0.6.8
 
 An original, small Russian/English 1v1 strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The base mechanics are unchanged; v0.6 revises Оберег and adds a full room lifecycle.
 
-## Board-first match UI and action targeting (v0.6.7)
+## Illustrated player trays and physical ability tokens (v0.6.8)
+
+The approved birch-bark tray is a reusable transparent WebP frame, with player name and portrait, dynamic token wells and a turn indicator rendered independently. Both trays join the board edges; each remaining ability use appears as its actual illustrated Ward or Windfall piece. The current player's playable tokens and movable/acting pawn cells have a pronounced amber glow. Spent wells remain empty; larger or unlimited reserves use a counted stack. The visual position of an identical spent token is client-local, while legal targets and remaining uses remain authoritative.
+
+Ordinary construction is the default immediately after movement. Clicking a glowing token filters the board to its legal targets; clicking it again, an invalid tile or Escape cancels. Drag a token directly to a legal target to apply it; an invalid drop returns it without using a charge. The same `turnActions`/targeting model handles clicks and drags, without a build/power or experimental interface switch. Power and build drops use a presentation-only prediction while server validation is pending. Changing the creature-power assignment automatically picks the assigned power's art, charge count and targeting.
+
+## Previous board-first prototype (v0.6.7)
 
 The match screen is now a compact table: the opponent at the top (seat 1 in local play), the board in the center, and the local player at the bottom. The active player is highlighted and power charges are shown as pips. Tap either player's power icon to read its description; phase instructions, repeated victory rules, and last-turn paragraphs have been removed from the match screen.
 
-A temporary browser-local **Tile / Action** switch allows playtesting both interaction styles. Tile (default) shows every legal target and both icons where actions overlap; single choices commit immediately and multiple choices open a small anchored icon menu. Click outside or press Escape to dismiss without committing. Action shows an icon dock on the active player's strip if there are multiple action groups; selecting an icon filters the board to its legal targets. Both use the presentation-only `public/ui/turn-actions.js` model and the same existing, authoritative room actions. The preference is saved locally; it does not change or synchronize gameplay state. No gameplay, persistence or progression rules have changed.
+In v0.6.7, a temporary browser-local **Tile / Action** switch allowed playtesting both interaction styles (superseded in v0.6.8). Tile (default) shows every legal target and both icons where actions overlap; single choices commit immediately and multiple choices open a small anchored icon menu. Click outside or press Escape to dismiss without committing. Action shows an icon dock on the active player's strip if there are multiple action groups; selecting an icon filters the board to its legal targets. Both use the presentation-only `public/ui/turn-actions.js` model and the same existing, authoritative room actions. The preference is saved locally; it does not change or synchronize gameplay state. No gameplay, persistence or progression rules have changed.
 
 ## Actionable pawn highlights (v0.6.6)
 

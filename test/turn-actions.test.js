@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyPlacement,applyMove,applyBuild,legalBuilds,legalMoves,applyResignation} from '../public/rules.js';
-import {turnActions,groupTurnActions,targetIntent,normalizeActionStyle} from '../public/ui/turn-actions.js';
+import {turnActions,targetingModel,targetIntent} from '../public/ui/turn-actions.js';
+import {playablePowerTargets} from '../public/ui/power-tray.js';
 
 function game(start=0){
   let state=newGame([{name:'A',god:'domovoy'},{name:'B',god:'leshy'}],start);
@@ -10,57 +11,48 @@ function game(start=0){
 }
 test('placement and movement are single-click intents with the existing payload',()=>{
   const placing=newGame([{name:'A',god:'domovoy'},{name:'B',god:'leshy'}]);
-  for(const style of ['tile','action']){
-    const m=groupTurnActions(turnActions(placing,true),style);
-    const intent=targetIntent(m.targets,'0,0');
-    assert.deepEqual(intent,{kind:'commit',action:{group:'place',target:'0,0',op:'place',data:{target:'0,0'}}});
-    const state=game();
-    const move=groupTurnActions(turnActions(state,true,0),style);
-    assert.deepEqual([...move.targets.keys()],legalMoves(state,0,0));
-    assert.deepEqual(targetIntent(move.targets,'-1,0').action.data,{figure:0,move:'-1,0'});
-  }
-});
-test('tile-first only asks when a target supports multiple actions',()=>{
+  const m=targetingModel(turnActions(placing,true));
+  assert.deepEqual(targetIntent(m.targets,'0,0'),{kind:'commit',action:{group:'place',target:'0,0',op:'place',data:{target:'0,0'}}});
   const state=game();
-  state.board['0,0'].height=1;
+  const move=targetingModel(turnActions(state,true,0));
+  assert.deepEqual([...move.targets.keys()],legalMoves(state,0,0));
+  assert.deepEqual(targetIntent(move.targets,'-1,0').action.data,{figure:0,move:'-1,0'});
+});
+test('normal construction defaults to one click even where a power is possible',()=>{
+  const state=game();state.board['0,0'].height=1;
   const moved=applyMove(state,0,0,'-1,0'),snapshot=structuredClone(moved);
-  const actions=turnActions(moved,true),tile=groupTurnActions(actions,'tile');
-  assert.equal(targetIntent(tile.targets,'-2,0').kind,'commit');
-  const intent=targetIntent(tile.targets,'0,0');
-  assert.equal(intent.kind,'choose');
-  assert.deepEqual(intent.choices.map(a=>a.data),[{target:'0,0',powerId:null},{target:'0,0',powerId:'obereg'}]);
-  assert.deepEqual(moved,snapshot,'opening a choice cannot modify the match');
-  for(const choice of intent.choices)assert.doesNotThrow(()=>applyBuild(moved,0,choice.data.target,choice.data.powerId));
+  const actions=turnActions(moved,true),normal=targetingModel(actions);
+  const ordinary=targetIntent(normal.targets,'0,0');
+  assert.equal(ordinary.kind,'commit');assert.equal(ordinary.action.data.powerId,null);
+  const ability=targetingModel(actions,'obereg');
+  const ward=targetIntent(ability.targets,'0,0');
+  assert.deepEqual(ward.action.data,{target:'0,0',powerId:'obereg'});
+  assert.equal(targetIntent(ability.targets,'-2,0').kind,'none');
+  assert.deepEqual(moved,snapshot);
+  assert.doesNotThrow(()=>applyBuild(moved,0,ward.action.data.target,ward.action.data.powerId));
 });
-test('action-first exposes exactly the same legal choices, filtered by the selected group',()=>{
+test('selecting and dragging a token expose the same legal power targets without fallback',()=>{
   const moved=applyMove(game(1),1,0,'-1,0'),actions=turnActions(moved,true);
-  const tile=groupTurnActions(actions,'tile'),standard=groupTurnActions(actions,'action');
-  const special=groupTurnActions(actions,'action','power:burelom');
-  assert.equal(standard.selection,'build');
-  assert.ok(special.targets.size>0);
-  assert.ok([...special.targets.values()].every(list=>list.length===1&&list[0].powerId==='burelom'));
-  const regrouped=[...tile.targets.values()].flat();
+  const normal=targetingModel(actions),power=targetingModel(actions,'burelom');
+  assert.ok(power.targets.size>0);
+  assert.ok([...power.targets.values()].every(list=>list.length===1&&list[0].powerId==='burelom'));
+  assert.deepEqual([...power.targets.values()].flat(),playablePowerTargets(actions,'burelom'));
+  const regrouped=[...normal.targets.values(),...power.targets.values()].flat();
   assert.deepEqual(regrouped.map(a=>JSON.stringify(a.data)).sort(),legalBuilds(moved).map(a=>JSON.stringify({target:a.target,powerId:a.powerId??null})).sort());
-  assert.deepEqual([...special.groups.values()].flat(),actions);
-  assert.equal(groupTurnActions(actions,'action','power:unknown').selection,'build');
+  assert.equal(targetingModel(actions,'unknown').targets.size,0);
 });
-test('no out-of-turn, pending, exhausted, or finished-game options leak into either interface',()=>{
+test('no out-of-turn, pending, exhausted, or finished-game power options leak into the interface',()=>{
   const moved=applyMove(game(1),1,0,'-1,0');
   moved.powerStates[1].used=2;
   const actions=turnActions(moved,true);
-  assert.ok(actions.length>0);
-  assert.ok(actions.every(a=>!a.powerId));
-  for(const style of ['tile','action']){
-    assert.equal(groupTurnActions(turnActions(moved,false),style).targets.size,0);
-    assert.equal(groupTurnActions(turnActions(applyResignation(moved,1),true),style).targets.size,0);
-    assert.equal(targetIntent(groupTurnActions(actions,style).targets,'5,5').kind,'none');
-  }
-  assert.equal(normalizeActionStyle(undefined),'tile');
+  assert.ok(actions.length>0&&actions.every(a=>!a.powerId));
+  assert.equal(targetingModel(actions,'burelom').targets.size,0);
+  assert.equal(targetingModel(turnActions(moved,false)).targets.size,0);
+  assert.equal(targetingModel(turnActions(applyResignation(moved,1),true)).targets.size,0);
+  assert.equal(targetIntent(targetingModel(actions).targets,'5,5').kind,'none');
 });
-test('both views preserve immediate winning moves',()=>{
+test('immediate winning moves are still committed without a construction choice',()=>{
   const state=game();state.board['-2,0'].height=2;state.board['-1,0'].height=3;
-  for(const style of ['tile','action']){
-    const intent=targetIntent(groupTurnActions(turnActions(state,true,0),style).targets,'-1,0');
-    assert.equal(intent.kind,'commit');assert.equal(intent.action.winning,true);
-  }
+  const intent=targetIntent(targetingModel(turnActions(state,true,0)).targets,'-1,0');
+  assert.equal(intent.kind,'commit');assert.equal(intent.action.winning,true);
 });

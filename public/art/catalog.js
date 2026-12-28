@@ -5,6 +5,7 @@ export const ART = Object.freeze({
   portrait: Object.freeze({domovoy:'/assets/portrait-domovoy.webp',leshy:'/assets/portrait-leshy.webp'}),
   building: Object.freeze({1:'/assets/tier-1.webp',2:'/assets/tier-2.webp',3:'/assets/house.webp',roof:'/assets/ruin.webp'}),
   effect: Object.freeze({ward:'/assets/ward.webp',windfall:'/assets/windfall.webp'}),
+  powerToken: Object.freeze({obereg:'/assets/ward.webp',burelom:'/assets/windfall.webp'}),
   lastAction: Object.freeze({build:'/assets/last-build.webp'}),
 });
 

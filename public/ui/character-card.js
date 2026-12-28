@@ -20,7 +20,7 @@ export function characterCard(id,locale,{creatures=CREATURES,bestiary=BESTIARY,p
   if(!power)return null;
   const t=text=>translate(normalizeLocale(locale),text);
   return {id,name:t(entry.name),subtitle:t(entry.subtitle),symbol:creature.symbol,color:creature.color,
-    portrait,portraitAlt:t(entry.portraitAlt),powerName:t(power.name),powerIcon:power.icon,
+    portrait,portraitAlt:t(entry.portraitAlt),powerName:t(power.name),powerIcon:power.icon,powerArtwork:art.powerToken?.[power.id]??null,
     powerDescription:t(power.description),powerUses:powerUsesLabel(power.maxUses,locale),
     lore:t(entry.lore),history:t(entry.history),sourceLabel:t(entry.sourceLabel),sourceUrl:entry.sourceUrl};
 }
