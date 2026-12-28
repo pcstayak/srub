@@ -79,3 +79,31 @@ test('three and four player rooms require all seats; duplicate faction and unaut
   f=roomAction(f,seat,'undo',{},3006);assert.deepEqual(f.game,before);assert.equal(f.stats[seat].moves,0);
  }
 });
+
+test('random 2–4 player matches with every new power terminate without illegal occupancy',()=>{
+ const gods=['wolf','giant','healer','witch','domovoy','leshy'];
+ for(let i=0;i<36;i++){
+  const n=2+i%3,ids=Array.from({length:n},(_,j)=>gods[(i+j)%gods.length]);
+  let s=make(ids,i%n),turns=0;
+  while(s.status==='playing'){
+   const actor=s.turn;
+   const choices=controlledPawns(s,actor).filter(p=>legalMoves(s,actor,p.actionFigure).length);assert(choices.length);
+   const chosen=choices[(i+turns)%choices.length],moves=legalMoves(s,actor,chosen.actionFigure);
+   s=applyMove(s,actor,chosen.actionFigure,moves[(i+turns)%moves.length]);
+   if(s.phase==='move'){
+    const extra=legalMoves(s,actor,chosen.actionFigure);
+    s=extra.length&&turns%2===0?applyMove(s,actor,chosen.actionFigure,extra[0]):finishMove(s,actor);
+   }
+   if(s.phase==='build'){
+    const actions=legalBuilds(s);assert(actions.length);
+    const action=actions.find(a=>a.powerId)??actions[(i+turns)%actions.length];s=applyBuild(s,actor,action.target,action.powerId??null);
+    if(s.phase==='build'&&turns%2===0)s=build(s,actor);
+   }
+   assert(canCommit(s,actor));s=commitTurn(s,actor);
+   assert.equal(new Set(s.positions.flat()).size,s.positions.flat().length);
+   assert(s.positions.flat().every(p=>!s.board[p].roof));
+   assert(++turns<120);
+  }
+  assert(s.winner>=0&&s.winner<n);
+ }
+});

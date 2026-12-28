@@ -3,6 +3,9 @@
 export const LOCALES=Object.freeze(['ru','en']);
 export const LOCALE_KEY='srub-language';
 export const EN=Object.freeze({
+  'Вы выбыли':'You were eliminated',
+  ' — выбыл(а)':' — eliminated',
+  'Управляет: ':'Controlled by: ',
   '2–4 игрока':'2–4 players',
 "Нажмите на доступную клетку или перетащите духа. После перехода нажмите на соседнюю клетку для обычной стройки. Если жетон способности обведён угольной линией, нажмите на него и затем на доступную клетку или перетащите жетон прямо на неё. Нажмите на выбранный жетон ещё раз, чтобы вернуться к обычной стройке. Перед подтверждением хода можно отменить действия по одному.":"Click or drag a spirit. Click to build. Select or drag an available ability token. Undo actions one by one before confirming.",
 "Если ни один доступный вам дух не может сделать допустимый ход, вы выбываете. Последний оставшийся игрок побеждает.":"If none of your controllable spirits can make a legal move, you are eliminated. Last remaining player wins.",

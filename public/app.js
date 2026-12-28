@@ -60,6 +60,7 @@ let restoreState=null,movePreview=null,tokenHint=null,inventoryKey=null,inventor
 let announcementState=null;
 const announcements=createAnnouncements(matchRoot,document,event=>{
   if(event.kind==='start')return t('Игра началась');
+  if(event.kind==='eliminated')return !local&&event.seat===session?.seat?t('Вы выбыли'):(room?.players[event.seat]?.name??'')+t(' — выбыл(а)');
   if(local)return (room?.players[event.seat]?.name??'')+t(event.kind==='result'?' — победа!':' — ход');
   const mine=session?.seat===event.seat;
   return t(event.kind==='result'?(mine?'Вы победили':'Вы проиграли'):(mine?'Ваш ход':'Ход соперника'));
@@ -428,7 +429,7 @@ function matchPlayer(p,i,inventory,options,position,displayState=state){
     const label=powerLabel+' · '+t(occupied?(ready?'Можно применить':'Справка о способности'):'Использовано');
     return occupied?`<button type="button" class="power-slot filled ${ready?'playable':''} ${chosen?'token-selected':''}" data-token-seat="${i}" data-token-slot="${slot}" data-power-id="${info.power.id}" data-hover-card="power" data-hover-seat="${i}" aria-label="${esc(label)}" aria-pressed="${chosen}"><span class="power-piece">${powerArt(info.power.id)}</span>${inventory.stacked?`<span class="token-count">${inventory.count===null?'∞':inventory.count}</span>`:''}</button>`:`<span class="power-slot empty" data-hover-card="power" data-hover-seat="${i}" aria-label="${esc(label)}">${inventory.stacked?`<span class="token-count">0</span>`:''}</span>`;
   }).join('');
-  return `<div class="match-player tray-${position} ${g.color} ${active?'active':''}" data-match-seat="${i}">
+  return `<div class="match-player tray-${position} ${g.color} ${active?'active':''} ${state.eliminated?.includes(i)?'eliminated':''}" data-match-seat="${i}">
     <button type="button" class="match-avatar" data-power-info="${i}" data-hover-card="faction" data-hover-seat="${i}" aria-label="${esc(t(g.name)+': '+t(info.power.name))}"><img src="${ART.avatar[p.god]??ART.portrait[p.god]}" alt="" draggable="false"></button>
     <div class="match-identity"><b title="${esc(p.name)}"><span class="match-turn-dot" aria-label="${t(active?'Сейчас ходит':'Ожидает')}"></span><span class="match-name">${esc(p.name)}${you?' <span class="muted">'+t('(вы)')+'</span>':''}</span></b><small>${t(g.name)}</small></div>
     ${tabletPawns(displayState,i)}
@@ -452,7 +453,7 @@ function matchHoverContent(el){
   }
   if(el.dataset.hoverCard==='pawn'){
     const figure=Number(el.dataset.hoverFigure),effects=pawnEffectsAt(state,seat,figure);
-    return `<div class="hover-heading"><span class="hover-art"><img src="${pawnArtwork(state,seat)}" alt=""></span><div><strong>${esc(seat===neutralSeat(state)?t('Угольный дух'):t('Дух ')+(figure+1))}</strong><small>${esc(p?t(CREATURES[p.god].name):t('Общий дух'))}</small></div></div>${effects.length?effects.map(e=>`<p><b>${esc(t(e.label))}</b> — ${esc(t(e.description??e.label))}</p>`).join(''):`<p>${esc(t('Нет действующих эффектов'))}</p>`}`;
+    return `<div class="hover-heading"><span class="hover-art"><img src="${pawnArtwork(state,seat)}" alt=""></span><div><strong>${esc(seat===neutralSeat(state)?t('Угольный дух'):t('Дух ')+(figure+1))}</strong><small>${esc(p?t(CREATURES[p.god].name):t('Общий дух'))}</small></div></div>${effects.length?effects.map(e=>`<p><b>${esc(t(e.label))}</b> — ${esc(t(e.description??e.label))}${e.controller!=null?' · '+esc(t('Управляет: ')+state.players[e.controller].name):''}</p>`).join(''):`<p>${esc(t('Нет действующих эффектов'))}</p>`}`;
   }
   if(el.dataset.hoverCard==='player-status'){
     const e=playerEffectsAt(state,seat)[Number(el.dataset.hoverEffect)];if(!e)return '';

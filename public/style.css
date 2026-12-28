@@ -538,3 +538,18 @@ body:has(.lobby) .header-actions .language-switch{display:flex}
 .turn-control{background:transparent;border:0;box-shadow:none;padding:0}
 .arsenal{grid-template-columns:repeat(3,minmax(0,1fr))}
 #capacity{padding:9px 12px;background:#f5e8ce;border:1px solid #b9a17e;color:var(--ink);border-radius:4px;font:inherit}
+/* Four distinct illustrated materials; no repeated birch tray at the top. */
+.opponent-row{height:9.8%;gap:1.2%;width:88%}
+.opponent-tablet{position:relative;flex:0 1 32%;max-width:32%;height:90%;border:0;border-radius:0;box-shadow:none;justify-content:flex-start;padding:0 6% 0 2%;background-color:transparent;background-size:100% 100%;background-repeat:no-repeat;line-height:1.2}
+.opponent-tablet.material-0{background:transparent url('/assets/opponent-ash.webp') center/100% 100% no-repeat}
+.opponent-tablet.material-1{background:transparent url('/assets/opponent-slate.webp') center/100% 100% no-repeat}
+.opponent-tablet.material-2{background:transparent url('/assets/opponent-redwood.webp') center/100% 100% no-repeat}
+.opponent-tablet.material-3{background:transparent url('/assets/opponent-clay.webp') center/100% 100% no-repeat}
+.opponent-tablet .match-avatar{width:clamp(23px,5.8cqw,43px);height:clamp(23px,5.8cqw,43px);margin-left:0%;border:1px solid #44372c}
+.opponent-tablet .match-identity{flex:1;max-width:100%;color:#2b241d}
+.opponent-tablet .match-identity b,.opponent-tablet .match-identity small{color:#2b241d}
+.opponent-tablet.active{outline:0}
+.opponent-tablet.active .match-avatar{outline:3px solid #2e2923;outline-offset:2px}
+.opponent-tablet.active .match-identity b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.match-player.eliminated{filter:grayscale(.75);opacity:.65}
+@media(max-width:500px){.opponent-tablet{padding-right:2%;padding-left:1%;gap:3px}.opponent-tablet .match-identity small{font-size:9px}.opponent-tablet .match-identity b{font-size:11px}.match-player.tray-bottom{width:89%;padding-inline:2%;gap:3px}.tablet-pawns{gap:2px}.token-reserve{gap:3px;padding:2px}.match-player .match-avatar{width:clamp(24px,6cqw,35px);height:clamp(24px,6cqw,35px)}.turn-controls{gap:1px}.turn-control{width:clamp(21px,5.6cqw,30px);height:clamp(21px,5.6cqw,30px)}}
