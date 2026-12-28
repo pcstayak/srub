@@ -28,3 +28,11 @@ test('opponent rendering uses the palette rather than seat and all plaques exist
     assert.equal((await read('assets/opponent-'+name+'.webp')).toString('ascii',8,12),'WEBP');
   }
 });
+
+test('each material owns its ink color; both opponent labels inherit it',async()=>{
+  const css=(await readFile(new URL('../public/style.css',import.meta.url))).toString();
+  for(const name of new Set(Object.values(OPPONENT_TABLET_MATERIALS))){
+    assert.match(css,new RegExp('material-'+name+'\\{--tablet-ink:#[0-9a-f]{6};'));
+  }
+  assert.match(css,/\.opponent-tablet \.match-identity b,\.opponent-tablet \.match-identity small\{color:var\(--tablet-ink,#2b241d\)\}/);
+});

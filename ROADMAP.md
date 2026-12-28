@@ -1,8 +1,8 @@
 # Srub / Сруб — project roadmap
 
-## Current baseline (v0.7.5)
+## Current baseline (v0.7.6)
 
-- Opponent plaques use the material closest to the patron’s wooden doll; reuse the existing four-material pool.
+- Opponent plaques use the material closest to the patron’s wooden doll; reuse the existing four-material pool, with material-specific ink colors.
 
 - Persistent actor and phase line; inset avatar alignment; animated named victory overlay on the final board with rematch and leave. Detailed statistics are no longer displayed.
 - [x] Four additional modular powers and illustrated character cards/avatars.

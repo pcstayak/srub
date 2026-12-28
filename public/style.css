@@ -554,14 +554,14 @@ body:has(.lobby) .header-actions .language-switch{display:flex}
 /* Reusable illustrated materials selected from the patron doll palette. */
 .opponent-row{height:9.8%;gap:1.2%;width:88%}
 .opponent-tablet{position:relative;flex:0 1 32%;max-width:32%;height:90%;border:0;border-radius:0;box-shadow:none;justify-content:flex-start;padding:0 6% 0 2%;background-color:transparent;background-size:100% 100%;background-repeat:no-repeat;line-height:1.2}
-.opponent-tablet.material-ash{background:transparent url('/assets/opponent-ash.webp') center/100% 100% no-repeat}
-.opponent-tablet.material-slate{background:transparent url('/assets/opponent-slate.webp') center/100% 100% no-repeat}
-.opponent-tablet.material-redwood{background:transparent url('/assets/opponent-redwood.webp') center/100% 100% no-repeat}
-.opponent-tablet.material-clay{background:transparent url('/assets/opponent-clay.webp') center/100% 100% no-repeat}
+.opponent-tablet.material-ash{--tablet-ink:#271f18;background:transparent url('/assets/opponent-ash.webp') center/100% 100% no-repeat}
+.opponent-tablet.material-slate{--tablet-ink:#fcf9e9;background:transparent url('/assets/opponent-slate.webp') center/100% 100% no-repeat}
+.opponent-tablet.material-redwood{--tablet-ink:#f8e8cc;background:transparent url('/assets/opponent-redwood.webp') center/100% 100% no-repeat}
+.opponent-tablet.material-clay{--tablet-ink:#402616;background:transparent url('/assets/opponent-clay.webp') center/100% 100% no-repeat}
 .opponent-tablet .match-avatar{width:clamp(23px,5.8cqw,43px);height:clamp(23px,5.8cqw,43px);margin-left:0%;border:1px solid #44372c}
 .opponent-tablet .match-identity{flex:1;max-width:100%;color:#2b241d}
-.opponent-tablet .match-identity b,.opponent-tablet .match-identity small{color:#2b241d}
-.opponent-tablet:is(.material-slate,.material-redwood) .match-identity :is(b,small){color:#f7e8cb;text-shadow:0 1px 2px #3e2b23a0}
+.opponent-tablet .match-identity b,.opponent-tablet .match-identity small{color:var(--tablet-ink,#2b241d)}
+.opponent-tablet:is(.material-slate,.material-redwood) .match-identity :is(b,small){text-shadow:0 1px 1px #3e2b235a}
 .opponent-tablet.active{outline:0}
 .opponent-tablet.active .match-avatar{outline:3px solid #2e2923;outline-offset:2px}
 .opponent-tablet.active .match-identity b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
