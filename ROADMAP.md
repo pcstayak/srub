@@ -1,6 +1,6 @@
 # Srub / Сруб — project roadmap
 
-## Current baseline (v0.6.3)
+## Current baseline (v0.6.4)
 - [x] 19 hexes, free alternating placement, random first player, direct move/build, immediate height victory, ruined-house blockers.
 - [x] Russian interface, drag-and-drop, room code, remote state synchronization.
 - [x] Approve and implement powers: Домовой — Оберег; Леший — Бурелом (temporary, blocks movement and construction). Both currently have two uses each. Usage limits live on individual power definitions, not in a global rule. Each creature has exactly one power; the separate catalog/module assignment is configurable.
@@ -20,6 +20,9 @@
 - [x] v0.6.2: production placement conflict fix; use metadata ETag before consistent body read and safely retry CAS conflicts.
 
 - [x] v0.6.3: instant visual pawn placement while a move is being validated; rollback only on rejection, no gameplay changes.
+
+- [x] v0.6.4: bilingual bestiary cards accessible through the tree before play and after results; approved Domovoy and Leshy character art with Belarusian names, regional folklore and separate game backstory. Keep pawn symbols and dynamically render the assigned power and limit.
+- [ ] Future characters: use Belarusian folklore as the cultural foundation (especially Polesia and Belarusian village/woodland traditions); draw selectively on distinct neighboring Slavic, Baltic and Finnic traditions. Use cited folklore and original lore separately. Approve new portraits and powers before adding them.
 
 ## Future milestone: Древо персонажей — крона и корни
 **Status: preview entry point and starter arsenal implemented in v0.6; persistent profiles, rewards and graph unlocks remain deferred pending design approval.**

@@ -1,4 +1,4 @@
-# Srub / Сруб — v0.6.3
+# Srub / Сруб — v0.6.4
 
 An original, small Russian/English 1v1 strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The base mechanics are unchanged; v0.6 revises Оберег and adds a full room lifecycle.
@@ -6,6 +6,18 @@ The approved baseline uses a compact 19-hex board, alternating free placement, a
 ## Languages
 
 The header provides RU / EN. Russian is the default. The selected language is saved independently in each browser; switching it changes the presentation, not room state or the other player’s setting. All labels and canonical server errors are translated through `public/i18n.js`. Player nicknames are unchanged.
+
+## Character bestiary (v0.6.4)
+
+The character tree is accessible from character selection before play and from match results. Select a character node to open a responsive illustrated card, then return to the tree. The independent RU/EN preference applies to every card. Remote ready/countdown and rematch transitions take precedence over an open tree or card.
+
+The approved art direction is Belarusian-first (particularly Polesia and Belarusian village, woodland and textile traditions), with other Slavic, Baltic and Finnic traditions treated as distinct neighboring inspirations. Folklore notes cite Belarusian regional ethnographic accounts and are separated from fictional Srub backstory. The card portrait art is separate from the small pawn sprites; the two approved illustrations have been exported from the original diptych to WebP. 
+
+- `public/creatures/bestiary.js`: singular names, Belarusian aliases, fictional lore, historical notes and source links.
+- `public/art/catalog.js`: separate portrait URLs (not pawn art).
+- `public/ui/character-card.js`: joins the creature, portrait, localized folklore and currently assigned power at render time; usage comes from the power's `maxUses` and supports unlimited use.
+- `public/i18n.js`: both languages, including lore. Power descriptions are canonical across cards, rules, selection and gameplay.
+- This release adds no profile, unlock, scoring, server-schema or gameplay changes.
 
 ## Visual architecture (v0.5)
 
