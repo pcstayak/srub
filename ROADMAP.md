@@ -1,6 +1,6 @@
 # Srub / Сруб — project roadmap
 
-## Current baseline (v0.7.6)
+## Current baseline (v0.8.0)
 
 - Opponent plaques use the material closest to the patron’s wooden doll; reuse the existing four-material pool, with material-specific ink colors.
 
@@ -59,10 +59,10 @@ User's concept:
 
 Implementation and follow-up:
 - [x] Domovoi and Leshy as starting nodes, assigned Living and Dead Water respectively.
-- [x] Nickname-based persistent profiles in existing Vercel Blob store, individual water balances and unlocks.
+- [x] Nickname-based persistent profiles in Supabase Postgres, individual water balances and unlocks.
 - [x] Server-side prerequisites, branch costs, unlocked-only selection and idempotent match credit.
 - [x] Graph layout, locked/unlocked states, hover details, cost and unmet prerequisites.
 - [x] Unit/integration tests for persistence, concurrent writes, reward idempotency and room-to-room progression; production profile-creation and tree smoke test.
-- [ ] Playtest real progression across devices and longer rematch sessions; monitor Hobby Blob usage.
+- [ ] Playtest real progression across devices and longer rematch sessions; monitor Supabase Realtime and Vercel free-tier usage.
 - [ ] Add more tiers, branching/converging prerequisites, and more patrons after their mechanics and art are agreed.
 - [ ] Decide whether to refine reward eligibility for very early resignations and whether to add draws.

@@ -1,3 +1,4 @@
+import {createRoomRealtime,roomSyncDelay} from './ui/realtime-room.js';
 import {createRemoteMotion} from './ui/remote-motion.js';
 import {CREATURES,effectsAt,powerInfo,occupiedBy,legalBuilds,moveBlockReason,controlledPawns,neutralSeat,pawnCount} from './rules.js';
 import {POWERS} from './powers/catalog.js';
@@ -63,6 +64,12 @@ const invite=new URLSearchParams(location.search).get('code')?.toUpperCase()??''
 let name='', secondName='', codeInput=invite,capacity=2;
 let session=null, room=null, state=null, revision=0, local=false, figure=null, selectedToken=null, pending=false, error='', timer=null, countdownTimer=null, serverOffset=0, connection='online', epoch=0, treeSeat=null, cardId=null;
 const SESSION_KEY='srub-v6-session';
+let realtimeConfig=null,realtimeConnected=false,wakePending=false,failedPolls=0,polling=false;
+const realtime=createRoomRealtime({
+  onStatus(connected){realtimeConnected=connected;matchRoot.dataset.syncMode=connected?'realtime':'fallback';schedule();},
+  onReady(){wakePending=true;schedule();},
+  onRevision(next){if(next>revision&&!wakePending){wakePending=true;schedule();}}
+});
 let restoreState=null,movePreview=null,tokenHint=null,inventoryKey=null,inventoryLayouts=[null,null];
 let announcementState=null,devMenuOpen=false,resultAnimationKey=null;
 const remoteMotion=createRemoteMotion(matchRoot);
@@ -271,31 +278,34 @@ function accept(result,force=false){
   const ownProgress=r=>r?.players?.[session?.seat]?.profileId?JSON.stringify([r.players[session.seat].water,r.players[session.seat].unlocked]):'';
   const changed=!room||result.revision!==revision||phaseChanged||ownProgress(result.room)!==ownProgress(room);
   if(changed)resetSelection();
-  room=result.room;state=result.state;revision=result.revision;connection='online';serverOffset=result.serverTime-Date.now();
+  room=result.room;state=result.state;revision=result.revision;connection='online';serverOffset=result.serverTime-Date.now();realtimeConfig=result.realtime??null;failedPolls=0;
   if(phaseChanged||!['lobby','results'].includes(room.phase))resetTreeView();
   if(changed)error='';
   return changed;
 }
 function schedule(){
-  clearTimeout(timer);if(!session||local||!room||room.phase==='closed'||document.hidden)return;
-  const delay=room.phase==='countdown'?350:room.phase==='lobby'?1000:room.phase==='results'?1800:state?.turn===session.seat?3000:650;
+  clearTimeout(timer);
+  if(!session||local||!room||room.phase==='closed'||document.hidden){realtime.stop();return;}
+  if(pending||polling)return;
+  realtime.connect(realtimeConfig);
+  const delay=roomSyncDelay({connected:realtimeConnected,phase:room.phase,countdownRemaining:room.countdownEndsAt-(Date.now()+serverOffset),failures:failedPolls,wake:wakePending});
   timer=setTimeout(poll,delay);
 }
-let polling=false;
 async function poll(){
-  if(!session||local||pending||document.hidden||polling){schedule();return;}
-  clearTimeout(timer);const marker=epoch;polling=true;
+  if(!session||local||pending||document.hidden||polling||room?.phase==='closed'){schedule();return;}
+  clearTimeout(timer);const marker=epoch;polling=true;wakePending=false;
   try{
     const result=await request({op:'state',code:session.code,auth:session.auth});
-    if(marker!==epoch||!session||local||pending)return;
+    if(marker!==epoch||!session||local||pending){if(marker===epoch)wakePending=true;return;}
     const wasOffline=connection!=='online';
     const motion=result.revision>revision&&room?.phase==='game'&&result.room.phase==='game'?remoteMotion.capture(state,result.state,session.seat):[];
     if(accept(result)||wasOffline){render();remoteMotion.play(motion);}
   }catch(e){
     if(marker!==epoch||pending)return;
     if(e.status===404||e.status===403){leave();error=e.message;render();return;}
+    failedPolls++;
     if(connection!=='offline'){connection='offline';render();}
-  }finally{polling=false;if(marker===epoch)schedule();}
+  }finally{polling=false;schedule();}
 }
 async function submit(op,data={},actingSeat=null){
   if(pending)return false;
@@ -335,7 +345,7 @@ async function submit(op,data={},actingSeat=null){
   finally{if(marker===epoch){pending=false;movePreview=null;render();tokenHint=null;schedule();}}
 }
 function leave(){
-  restoreState=null;movePreview=null;epoch++;resetInventory();clearTimeout(timer);clearInterval(countdownTimer);session=null;room=null;state=null;local=false;pending=false;revision=0;resetTreeView();serverOffset=0;resetSelection();storeSession();error='';connection='online';codeInput='';
+  restoreState=null;movePreview=null;epoch++;resetInventory();clearTimeout(timer);clearInterval(countdownTimer);session=null;room=null;state=null;local=false;pending=false;revision=0;realtimeConfig=null;wakePending=false;failedPolls=0;realtime.stop();resetTreeView();serverOffset=0;resetSelection();storeSession();error='';connection='online';codeInput='';
   if(location.search)history.replaceState(null,'',location.pathname);
 }
 async function exitRoom(){
@@ -647,7 +657,7 @@ bind('resign','click',()=>{if(room?.phase==='game'&&!pending){$('matchSettingsDi
 function render(){remoteMotion.clear();renderRulesPowers(local?Object.keys(CREATURES):(room?availableCharacters(room,session?.seat):STARTER_IDS));hoverCard.reset();clearDrag();clearInterval(countdownTimer);if(room?.phase!=='game'){if(room?.phase!=='results')boardFocus.leaveMatch();for(const id of ['abilityDialog','resignDialog','matchSettingsDialog'])if($(id)?.open)$(id).close();if(app.querySelector('.board-first-game')&&dlg.open)dlg.close();}if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(room.phase==='lobby'&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(['game','results'].includes(room.phase))renderGame();else renderRoomLobby();syncAnnouncements();}
 bind('cancelResign','click',()=>$('resignDialog').close());
 bind('confirmResign','click',()=>{const d=$('resignDialog');d.close();if(room?.phase==='game'&&!pending)void submit('resign');});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&!local)poll();else clearTimeout(timer);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&!local){wakePending=true;failedPolls=0;}schedule();});
 function renderRestore(){
   if(restoreState.status==='loading'){app.innerHTML=`<p class="status-line">${t('Восстанавливаем партию…')}</p>`;return;}
   app.innerHTML=`<section class="waiting"><h2>${t('Не удалось восстановить партию')}</h2><p class="subtle">${t('Код и данные входа сохранены на этом устройстве. Проверьте связь и попробуйте ещё раз.')}</p><p class="error">${esc(t(restoreState.message))}</p><div class="button-row"><button class="primary" id="retry">${t('Повторить')}</button><button class="secondary" id="forget">${t('Начать другую игру')}</button></div></section>`;
@@ -658,7 +668,7 @@ async function init(){
   try{session=JSON.parse(localStorage.getItem(SESSION_KEY));}catch{}
   if(session?.auth&&session?.code&&(!invite||invite===session.code)){
     pending=true;restoreState={status:'loading'};render();
-    try{const result=await request({op:'state',code:session.code,auth:session.auth});accept(result,true);schedule();}catch(e){
+    try{const result=await request({op:'state',code:session.code,auth:session.auth});accept(result,true);}catch(e){
       if(e.status===404||e.status===403){session=null;storeSession();error=e.message;}
       else {
         pending=false;restoreState={status:'error',message:e.message};render();
@@ -667,6 +677,6 @@ async function init(){
     }
     pending=false;restoreState=null;
   }else if(session){session=null;storeSession();}
-  render();
+  render();schedule();
 }
 init();
