@@ -228,7 +228,7 @@ function accept(result,force=false){
 }
 function schedule(){
   clearTimeout(timer);if(!session||local||!room||room.phase==='closed'||document.hidden)return;
-  const delay=room.phase==='countdown'?350:room.phase==='lobby'?1000:room.phase==='results'?1800:state?.turn===session.seat?12000:2000;
+  const delay=room.phase==='countdown'?350:room.phase==='lobby'?1000:room.phase==='results'?1800:state?.turn===session.seat?3000:650;
   timer=setTimeout(poll,delay);
 }
 let polling=false;
@@ -481,7 +481,7 @@ function tileHTML(id,c,ours,model,lastMarkers,displayState,actionableTiles){
   const win=options.some(a=>a.winning),powerOnly=canBuild&&options.every(a=>a.powerId);
   const selected=selectable&&owner.figure===figure;
   const markers=lastMarkers.get(id)??[],built=markers.some(m=>m.kind==='build'||m.kind==='fire');
-  const justMoved=displayState.pendingMove?.move===id;
+  const justMoved=ours&&displayState.pendingMove?.move===id;
   const classes=['tile',c.roof?'roofed':'',selectable?'selectable':'',actionable?'actionable-pawn':'',immobile?'immobile':'',canPlace?'placeable':'',canMove?'legal':'',canBuild?'buildable':'',win?'winning':'',selected?'selected':'',justMoved?'moving-figure':'',built?'last-build':'',effect?'effect-'+effect.kind:'',powerOnly?'power-target':''].filter(Boolean).join(' ');
   const label=[t(buildingLabel(c)),g?t(g.name):'',selectable?(immobile?t('Дух не может перейти'):t('Выбрать духа')):'',...options.map(a=>optionName(a,c)),...effectList.map(e=>t(e.label)),built?t('Последнее действие строительства'):''].filter(Boolean).join(', ');
   const markerFor=a=>a.op==='move'?(a.winning?'★':'•'):a.op==='place'?'◦':a.powerId?powerArt(a.powerId):`<img class="build-target-icon" src="${constructionArt(a.kind)}" alt="" draggable="false">`;
