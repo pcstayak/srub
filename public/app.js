@@ -1,6 +1,6 @@
 import {CREATURES,effectsAt,powerInfo,occupiedBy,legalBuilds,moveBlockReason} from './rules.js';
 import {POWERS} from './powers/catalog.js';
-import {ART,buildingLabel,constructionLabel} from './art/catalog.js';
+import {ART,buildingLabel,constructionLabel,constructionArt} from './art/catalog.js';
 import {createLobby,joinLobby,advanceRoom,roomAction} from './room-flow.js';
 import {routeMarkers,routeEdges} from './art/route-markers.js';
 import {translate,normalizeLocale,LOCALE_KEY} from './i18n.js';
@@ -422,11 +422,11 @@ function tileHTML(id,c,ours,model,lastMarkers,displayState,actionableTiles){
   const effectList=effectsAt(displayState,id),effect=effectList[0];
   const win=options.some(a=>a.winning),powerOnly=canBuild&&options.every(a=>a.powerId);
   const selected=selectable&&owner.figure===figure;
-  const markers=lastMarkers.get(id)??[],built=markers.some(m=>m.kind==='build');
+  const markers=lastMarkers.get(id)??[],built=markers.some(m=>m.kind==='build'||m.kind==='fire');
   const justMoved=displayState.pendingMove?.move===id;
   const classes=['tile',c.roof?'roofed':'',selectable?'selectable':'',actionable?'actionable-pawn':'',immobile?'immobile':'',canPlace?'placeable':'',canMove?'legal':'',canBuild?'buildable':'',win?'winning':'',selected?'selected':'',justMoved?'moving-figure':'',built?'last-build':'',effect?'effect-'+effect.kind:'',powerOnly?'power-target':''].filter(Boolean).join(' ');
   const label=[t(buildingLabel(c)),g?t(g.name):'',selectable?(immobile?t('Дух не может перейти'):t('Выбрать духа')):'',...options.map(a=>optionName(a,c)),...effectList.map(e=>t(e.label)),built?t('Последнее действие строительства'):''].filter(Boolean).join(', ');
-  const markerFor=a=>a.op==='move'?(a.winning?'★':'•'):a.op==='place'?'◦':a.powerId?powerArt(a.powerId):`<img class="build-target-icon" src="${ART.lastAction.build}" alt="" draggable="false">`;
+  const markerFor=a=>a.op==='move'?(a.winning?'★':'•'):a.op==='place'?'◦':a.powerId?powerArt(a.powerId):`<img class="build-target-icon" src="${constructionArt(a.kind)}" alt="" draggable="false">`;
   const marker=options.length?`<span aria-hidden="true" class="action-marker ${canMove?'move-marker-v3':''} ${powerOnly?'token-target-marker':canBuild?'build-target-marker':''}">${options.map(markerFor).join('')}</span>`:'';
   return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''}><span class="tile-surface"></span>${towerHTML(c)}${effect?.kind==='windfall'?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color}"><img src="${ART.pawn[state.players[owner.seat].god]}" alt="" draggable="false"></span>`:''}${marker}${effect?.kind==='ward'?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
 }

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {access} from 'node:fs/promises';
-import {ART} from '../public/art/catalog.js';
+import {ART,constructionArt} from '../public/art/catalog.js';
 import {routeEdges,routeMarkers,movementPath,cellCenter} from '../public/art/route-markers.js';
 import {newGame,applyPlacement,applyMove,applyBuild} from '../public/rules.js';
 test('shared edge geometry is centered between both hexes for all six directions',()=>{
@@ -18,8 +18,11 @@ test('ordinary construction keeps its independent hammer, power-only marks do no
  assert.deepEqual(routeMarkers(record).get('0,0'),[{kind:'build'}]);
  assert(!routeMarkers(record).has('-1,0'));
  assert.equal(routeMarkers({...record,action:{kind:'power',target:'0,0'}}).size,0);
- assert.deepEqual(Object.keys(ART.lastAction),['build']);
+ assert.deepEqual(Object.keys(ART.lastAction),['build','fire']);
  await access(new URL('../public'+ART.lastAction.build,import.meta.url));
+ await access(new URL('../public'+ART.lastAction.fire,import.meta.url));
+ assert.notEqual(constructionArt('roof'),constructionArt('build'));
+ assert.deepEqual(routeMarkers({...record,action:{kind:'roof',target:'0,0'}}).get('0,0'),[{kind:'fire'}]);
 });
 test('multistep route shows every shared border once including retraced edges',()=>{
  const record={path:['-2,0','-1,0','0,-1','-1,0'],action:{kind:'build',target:'-1,0'}};

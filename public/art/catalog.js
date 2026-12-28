@@ -6,7 +6,7 @@ export const ART = Object.freeze({
   building: Object.freeze({1:'/assets/tier-1.webp',2:'/assets/tier-2.webp',3:'/assets/house.webp',roof:'/assets/ruin.webp'}),
   effect: Object.freeze({ward:'/assets/ward.webp',windfall:'/assets/windfall.webp'}),
   powerToken: Object.freeze({obereg:'/assets/ward.webp',burelom:'/assets/windfall.webp'}),
-  lastAction: Object.freeze({build:'/assets/last-build.webp'}),
+  lastAction: Object.freeze({build:'/assets/last-build.webp',fire:'/assets/last-fire.webp'}),
 });
 
 
@@ -19,3 +19,6 @@ export function buildingLabel(cell){
 export function constructionLabel(cell){
   return cell.height===3?'Разрушить избу':cell.height===2?'Достроить избу':'Надстроить ярус';
 }
+
+// A completed house is destroyed, not built upon.
+export function constructionArt(kind){return ART.lastAction[kind==='roof'?'fire':'build'];}
