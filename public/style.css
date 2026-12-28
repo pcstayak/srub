@@ -613,3 +613,20 @@ body:has(.lobby) .header-actions .language-switch{display:flex}
 .seat-marker.seat-1{background:#829784}.seat-marker.seat-2{background:#a95f47}.seat-marker.seat-3{background:#7f93a4}
 .match-avatar{position:relative}.match-avatar>.seat-marker{bottom:2px;width:45%;left:27%;height:11%}
 @media(max-width:420px){.tree-panel{padding:10px}.tree-node b{font-size:18px}.water-balances{gap:5px}.water-balance{font-size:11px;padding:5px 7px}}
+/* Branch shapes taper like wood cuts; subdued foliage and exposed rootlets
+   are generated from real graph edges, not from a static tree picture. */
+.tree-limb{fill:#735a45;stroke:#554332;stroke-width:.65;stroke-linejoin:round}
+.tree-limb.crown{fill:#92704d;stroke:#745537}
+.tree-limb.roots{fill:#755a47;stroke:#594335}
+.tree-limb.trunk{fill:#806347;stroke-width:1.2}
+.tree-edge.locked .tree-limb{fill:#b0a18b;stroke:#948674}
+.tree-edge.locked .tree-grain{stroke:#d5c7b0}
+.tree-leaf{fill:#b48a56;stroke:#82663e;stroke-width:.5;opacity:.85}
+.tree-leaf.shade-1{fill:#b6804c}.tree-leaf.shade-2{fill:#8b8865}
+.tree-node.locked .tree-medallion{opacity:1;filter:none;background:#d8d0bd;border:1px solid #a59a87}
+.tree-node.locked .tree-medallion img{opacity:.55;filter:grayscale(1)}
+.tree-node.unlockable .tree-medallion img{opacity:.9}
+.lock-glyph{display:inline-block;width:9px;height:8px;border-radius:1px;background:#887c68;position:relative;margin-top:4px}
+.lock-glyph::before{content:"";position:absolute;width:5px;height:5px;left:1px;top:-5px;border:1.5px solid #887c68;border-bottom:0;border-radius:5px 5px 0 0}
+.tree-panel>h2{margin-top:0}
+.tree-panel>#backTree{margin-bottom:6px}

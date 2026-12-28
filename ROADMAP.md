@@ -1,6 +1,6 @@
 # Srub / Сруб — project roadmap
 
-## Current baseline (v0.7.0)
+## Current baseline (v0.7.1)
 - [x] Four additional modular powers and illustrated character cards/avatars.
 - [x] 2–4 player rooms, variable pawn distribution and shared charcoal pawn.
 - [x] Live draft actions, stepwise undo and explicit commit, with controls beside the acting pawn.

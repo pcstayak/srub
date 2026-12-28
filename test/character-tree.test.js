@@ -69,3 +69,14 @@ test('bad or cyclic prerequisite definitions fail instead of rendering broken gr
  assert.throws(()=>add({id:'domovoy',region:'crown',requires:['leshy']}),/Invalid/);
  assert.throws(()=>add({id:'a',region:'crown',requires:['leshy','leshy']}),/Duplicate prerequisite/);
 });
+
+test('organic limbs and crown leaves are generated from graph edges, with no extra selectable nodes',()=>{
+ const l=layoutCharacterTree(CHARACTER_GRAPH);
+ assert(l.edges.every(e=>e.shape.startsWith('M')&&e.shape.endsWith(' Z')&&!e.shape.includes('NaN')));
+ assert(l.structure.filter(p=>p.region==='roots').length>2);
+ assert(l.leaves.length>0);
+ const tree=renderCharacterTree(STARTER_IDS,'en',{life:1,death:0});
+ assert.match(tree,/tree-limb/);assert.match(tree,/tree-leaf/);
+ assert.equal((tree.match(/data-card=/g)||[]).length,6);
+ assert.equal((tree.match(/tree-node [^"]*unlockable/g)||[]).length,2);
+});

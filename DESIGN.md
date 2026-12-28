@@ -1,6 +1,6 @@
 # Srub — living design reference
 
-**Current baseline: v0.7.0.** This file records settled creative and product choices so that a future session can restore the project's intent without reconstructing every conversation. See README for deployment and ROADMAP for planned work. Keep this document current as significant decisions change; no ticket process is required.
+**Current baseline: v0.7.1.** This file records settled creative and product choices so that a future session can restore the project's intent without reconstructing every conversation. See README for deployment and ROADMAP for planned work. Keep this document current as significant decisions change; no ticket process is required.
 
 ## Purpose and scope
 A small, original strategy board game for family/friends to play remotely in a browser. Keep the tactical board legible and the interaction immediate. Russian and English UI, Slavic-inspired folklore with Belarusian/Polesian traditions as the starting point, selectively incorporating neighboring traditions when relevant. Game lore is fictional; documented folklore is separate and cited on bestiary cards. Do not imitate the interface, artwork, or specific assets of another game. Vercel Hobby deployment; no external DB provider. Maintain local practice, but online results alone earn progression.
