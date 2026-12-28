@@ -23,7 +23,7 @@ test('each starter has a separate illustrated bestiary card with bilingual lore 
    assert.notEqual(card.portrait,ART.pawn[id]);
    assert.equal(card.powerName,translate(locale,POWERS[CREATURES[id].powerId].name));
    assert.equal(card.powerDescription,translate(locale,POWERS[CREATURES[id].powerId].description));
-   assert.equal(card.powerUses,locale==='ru'?'2 раза за партию':'2 uses per game');
+   assert.equal(card.powerUses,powerUsesLabel(POWERS[CREATURES[id].powerId].maxUses,locale));
    assert.equal(new URL(card.sourceUrl).protocol,'https:');
    assert(card.lore&&card.history&&card.portraitAlt);
   }

@@ -1,4 +1,4 @@
-import {CREATURES,effectsAt,powerInfo,occupiedBy,legalBuilds,moveBlockReason,canCommit} from './rules.js';
+import {CREATURES,effectsAt,powerInfo,occupiedBy,legalBuilds,moveBlockReason,canCommit,canFinishMove,controlledPawns,neutralSeat,pawnCount} from './rules.js';
 import {POWERS} from './powers/catalog.js';
 import {ART,buildingLabel,constructionLabel,constructionArt} from './art/catalog.js';
 import {createLobby,joinLobby,advanceRoom,roomAction} from './room-flow.js';
@@ -53,7 +53,7 @@ function switchLocale(next){
 for(const button of document.querySelectorAll('[data-language]'))button.addEventListener('click',()=>switchLocale(button.dataset.language));
 renderChrome();
 const invite=new URLSearchParams(location.search).get('code')?.toUpperCase()??'';
-let name='', secondName='', codeInput=invite;
+let name='', secondName='', codeInput=invite,capacity=2;
 let session=null, room=null, state=null, revision=0, local=false, figure=null, selectedToken=null, pending=false, error='', timer=null, countdownTimer=null, serverOffset=0, connection='online', epoch=0, treeSeat=null, cardId=null;
 const SESSION_KEY='srub-v6-session';
 let restoreState=null,movePreview=null,tokenHint=null,inventoryKey=null,inventoryLayouts=[null,null];
@@ -71,7 +71,7 @@ function syncAnnouncements(){
   else announcements.show(events);
 }
 function storeSession(){try{if(session)localStorage.setItem(SESSION_KEY,JSON.stringify(session));else localStorage.removeItem(SESSION_KEY);}catch{}}
-function displayOrder(){return playerOrder(local?0:session?.seat);}
+function displayOrder(){return playerOrder(local?0:session?.seat,room?.capacity??2);}
 function resetSelection(){figure=null;selectedToken=null;}
 function resetInventory(){inventoryKey=null;inventoryLayouts=[null,null];tokenHint=null;}
 function resetTreeView(){treeSeat=null;cardId=null;}
@@ -80,12 +80,14 @@ function bind(id,event,fn){const el=$(id);if(el)el.addEventListener(event,fn);}
 const description=id=>t(POWERS[CREATURES[id].powerId].description);
 function renderLobby(){
   app.innerHTML=`<section class="lobby"><div class="intro"><h1>${t('Сруб')}</h1><div class="motif">✧</div><p class="intro-description">${t('Духи дома и леса спорят за покинутый хутор. Возводите избы, вселяйтесь в готовый дом и перекрывайте пути сопернику.')}</p><div class="lobby-map"><img src="${ART.preview}" alt="${t('Осенний берёзовый лес и покинутый хутор')}" draggable="false"></div></div>
-  <section class="lobby-panel"><h2>${DEMO?t('Игра на одном устройстве'):t('Комната для двоих')}</h2><form id="entryForm">
+  <section class="lobby-panel"><h2>${DEMO?t('Игра на одном устройстве'):t('Комната для игроков')}</h2><form id="entryForm">
   <label for="name">${DEMO?t('Первый игрок'):t('Ваше имя')}</label><input id="name" maxlength="24" ${DEMO?'':'required'} placeholder="${DEMO?t('Игрок 1'):t('Введите имя')}" value="${esc(name)}" autocomplete="nickname">
   ${DEMO?`<label for="secondName">${t('Второй игрок')}</label><input id="secondName" maxlength="24" placeholder="${t('Игрок 2')}" value="${esc(secondName)}"><p class="subtle">${t('Локальная версия: оба игрока выбирают персонажей и ходят по очереди на одном устройстве.')}</p>`:`<label for="joinCode">${t('Код комнаты (необязательно)')}</label><input id="joinCode" maxlength="6" autocapitalize="characters" placeholder="ABC234" value="${esc(codeInput)}" autocomplete="off"><p class="subtle">${t('Оставьте код пустым, чтобы создать комнату.')}</p>`}
+  ${!codeInput?`<label for="capacity">${t('Число игроков')}</label><select id="capacity">${[2,3,4].map(n=>`<option value="${n}" ${n===capacity?'selected':''}>${n}</option>`).join('')}</select>`:''}
   <button type="submit" id="enter" class="primary full" ${pending?'disabled':''}>${pending?t('Подключение…'):DEMO?t('Перейти в лобби'):codeInput?t('Войти по коду'):t('Создать комнату')}</button></form>
   ${DEMO?'':`<button class="secondary full local-link" id="local">${t('Пробная игра на одном устройстве')}</button>`}
   ${error?`<p class="error" role="alert">${esc(t(error))}</p>`:''}</section></section>`;
+  bind('capacity','change',e=>capacity=Number(e.target.value));
   bind('name','input',e=>{name=e.target.value;});
   bind('secondName','input',e=>{secondName=e.target.value;});
   bind('joinCode','input',e=>{codeInput=e.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,'');e.target.value=codeInput;$('enter').textContent=codeInput?t('Войти по коду'):t('Создать комнату');});
@@ -95,13 +97,13 @@ function renderLobby(){
     error='';if(!name.trim()){error='Введите имя.';render();return;}
     if(codeInput&&codeInput.length!==6){error='Введите код из 6 символов.';render();return;}
     pending=true;renderLobby();
-    try{const result=await request({op:codeInput?'join':'create',name,code:codeInput});local=false;session={code:result.code,auth:result.auth,seat:result.seat};storeSession();accept(result,true);}
+    try{const result=await request({op:codeInput?'join':'create',name,code:codeInput,capacity});local=false;session={code:result.code,auth:result.auth,seat:result.seat};storeSession();accept(result,true);}
     catch(e){error=e.message;}finally{pending=false;render();schedule();}
   });
   bind('local','click',startLocal);
 }
 function startLocal(){
-  local=true;room=joinLobby(createLobby(name.trim().slice(0,24)||t('Игрок 1'),Math.random()<.5?0:1),secondName.trim().slice(0,24)||t('Игрок 2'));
+  local=true;room=createLobby(name.trim().slice(0,24)||t('Игрок 1'),Math.floor(Math.random()*capacity),{capacity});for(let i=1;i<capacity;i++)room=joinLobby(room,i===1&&secondName.trim()?secondName.trim().slice(0,24):t('Игрок ') +(i+1));
   state=null;revision=0;error='';resetInventory();resetTreeView();resetSelection();render();
 }
 function connectionText(){return connection==='offline'?t('Нет связи. Восстанавливаем…'):pending?t('Сохраняем…'):'';}
@@ -114,24 +116,24 @@ function bindRoomToolbar(){
   bind('exit','click',exitRoom);
 }
 function playerStatus(p,i){
-  if(!p)return `<div class="room-seat empty"><div class="seat-avatar empty-avatar">?</div><div><b>${t('Свободное место')}</b><span>${t('Ждём второго игрока')}</span></div></div>`;
+  if(!p)return `<div class="room-seat empty"><div class="seat-avatar empty-avatar">?</div><div><b>${t('Свободное место')}</b><span>${t('Ждём игрока')}</span></div></div>`;
   return `<div class="room-seat ${p.ready?'ready':''}"><div class="seat-avatar ${p.god?CREATURES[p.god].color:''}">${p.god?`<img src="${ART.pawn[p.god]}" alt="">`:'⌂'}</div><div><b>${esc(p.name)}${!local&&i===session.seat?t(' (вы)'):''}</b><span>${p.god?t(CREATURES[p.god].name):t('Выбирает персонажа')}</span></div><span class="ready-label">${p.ready?t('Готов ✓'):t('Не готов')}</span></div>`;
 }
 function pickPanel(seat){
-  const p=room.players[seat],other=room.players[1-seat],locked=p.ready||room.phase==='countdown';
+  const p=room.players[seat],locked=p.ready||room.phase==='countdown';
   return `<section class="selection-panel"><h3>${local?esc(p.name):t('Ваши персонажи')}</h3><div class="god-picker arsenal">${p.unlocked.map(id=>{
-    const g=CREATURES[id],taken=other?.god===id,chosen=p.god===id;
+    const g=CREATURES[id],taken=room.players.some((x,i)=>i!==seat&&x.god===id),chosen=p.god===id;
     return `<button type="button" class="god-choice ${chosen?'selected':''}" data-pick="${id}" data-seat="${seat}" aria-pressed="${chosen}" ${locked||taken||pending?'disabled':''}><div class="icon-art ${g.color}"><img src="${ART.pawn[id]}" alt=""></div><b>${t(g.name)}</b><small>${t(POWERS[g.powerId].name)}${taken?t(' · занят'):''}</small></button>`;
   }).join('')}</div><p class="power-preview">${p.god?esc(description(p.god)):t('Выберите одного из доступных персонажей.')}</p>
   <button class="quiet full arsenal-tree" data-tree="${seat}" ${room.phase==='countdown'?'disabled':''}>${t('Древо персонажей')}</button>
-  <button class="${p.ready?'secondary':'primary'} full" data-ready="${seat}" ${pending||!p.god||room.players.length<2?'disabled':''}>${p.ready?t('Отменить готовность'):t('Готов')}</button></section>`;
+  <button class="${p.ready?'secondary':'primary'} full" data-ready="${seat}" ${pending||!p.god||room.players.length<(room.capacity??2)?'disabled':''}>${p.ready?t('Отменить готовность'):t('Готов')}</button></section>`;
 }
 function renderRoomLobby(){
   const countdown=room.phase==='countdown';
   app.innerHTML=`<section class="room-page">${roomToolbar()}${countdown?`<div class="countdown-box countdown-banner" role="status"><span>${t('Начало партии через')}</span><strong id="countdownNumber">${remainingSeconds()}</strong></div>`:''}<div class="room-layout"><div class="lobby-panel"><h2>${t('Выбор персонажей')}</h2><div class="selection-grid ${local?'local-picks':''}">${(local?displayOrder():[session.seat]).map(pickPanel).join('')}</div></div>
   <aside class="room-side"><div class="lobby-panel"><h3>${t('Участники')}</h3>${displayOrder().map(i=>playerStatus(room.players[i],i)).join('')}
-  ${!local&&room.players.length===1?`<div class="room-invite"><p class="subtle">${t('Передайте код второму игроку')}</p><strong>${esc(session.code)}</strong></div>`:''}
-  ${countdown?'':`<p class="subtle room-hint">${t('Партия начнётся, когда оба игрока будут готовы.')}</p>`}</div></aside></div>
+  ${!local&&room.players.length<(room.capacity??2)?`<div class="room-invite"><p class="subtle">${t('Передайте код другим игрокам')}</p><strong>${esc(session.code)}</strong></div>`:''}
+  ${countdown?'':`<p class="subtle room-hint">${t('Партия начнётся, когда все игроки будут готовы.')}</p>`}</div></aside></div>
   ${connectionText()?'<p class="status-line" role="status">'+esc(connectionText())+'</p>':''}${error?'<p role="alert" class="error">'+esc(t(error))+'</p>':''}</section>`;
   bindRoomToolbar();
   for(const b of app.querySelectorAll('[data-pick]'))b.onclick=()=>{const seat=Number(b.dataset.seat),id=b.dataset.pick;submit('select',{god:room.players[seat].god===id?null:id},seat);};
@@ -156,10 +158,10 @@ function renderResults(){
   const winner=room.result.winner,player=room.players[winner];
   app.innerHTML=`<section class="room-page">${roomToolbar()}<div class="results-heading"><img src="${ART.pawn[player.god]}" alt=""><div><h2>${esc(player.name)}${t(' — победа!')}</h2><p>${t(reasons[room.result.reason])}</p></div></div>
   <div class="room-layout"><section class="lobby-panel"><h3>${t('Итоги партии')}</h3><div class="stats-grid">${displayOrder().map(i=>{
-    const p=room.players[i],a=room.result.stats[i];return `<article class="result-player ${i===winner?'victor':''}"><div class="result-portrait"><img src="${ART.pawn[p.god]}" alt=""><div><b>${esc(p.name)}</b><span>${t(CREATURES[p.god].name)}</span></div></div><dl><div><dt>${t('Переходы')}</dt><dd>${a.moves}</dd></div><div><dt>${t('Строительство')}</dt><dd>${a.builds}</dd></div><div><dt>${t('Способности')}</dt><dd>${a.powers}</dd></div><div><dt>${t('Победы в комнате')}</dt><dd>${room.score[i]}</dd></div><div><dt>${t('Поражения в комнате')}</dt><dd>${room.score[1-i]}</dd></div></dl></article>`;
+    const p=room.players[i],a=room.result.stats[i];return `<article class="result-player ${i===winner?'victor':''}"><div class="result-portrait"><img src="${ART.pawn[p.god]}" alt=""><div><b>${esc(p.name)}</b><span>${t(CREATURES[p.god].name)}</span></div></div><dl><div><dt>${t('Переходы')}</dt><dd>${a.moves}</dd></div><div><dt>${t('Строительство')}</dt><dd>${a.builds}</dd></div><div><dt>${t('Способности')}</dt><dd>${a.powers}</dd></div><div><dt>${t('Победы в комнате')}</dt><dd>${room.score[i]}</dd></div><div><dt>${t('Поражения в комнате')}</dt><dd>${room.score.reduce((n,x,j)=>n+(j===i?0:x),0)}</dd></div></dl></article>`;
   }).join('')}</div><p class="subtle">${t('Очки и достижения будут добавлены вместе с системой профилей и развития.')}</p>
   <div class="button-row">${(local?displayOrder():[session.seat]).map(i=>`<button class="secondary" data-tree="${i}">${local?t('Древо: ')+esc(room.players[i].name):t('Моё древо персонажей')}</button>`).join('')}</div></section>
-  <aside class="lobby-panel"><h3>${t('Реванш')}</h3><p class="subtle">${t('Оба игрока должны согласиться. Затем снова выберите персонажей.')}</p>${displayOrder().map(i=>{const p=room.players[i];return `<div class="vote-row"><span>${esc(p.name)}</span><b>${p.rematch?t('Согласен ✓'):t('Ожидает')}</b></div>`}).join('')}
+  <aside class="lobby-panel"><h3>${t('Реванш')}</h3><p class="subtle">${t('Все игроки должны согласиться. Затем снова выберите персонажей.')}</p>${displayOrder().map(i=>{const p=room.players[i];return `<div class="vote-row"><span>${esc(p.name)}</span><b>${p.rematch?t('Согласен ✓'):t('Ожидает')}</b></div>`}).join('')}
   ${(local?displayOrder():[session.seat]).map(i=>`<button class="${room.players[i].rematch?'secondary':'primary'} full vote-button" data-vote="${i}" ${pending?'disabled':''}>${room.players[i].rematch?t('Отменить голос'): t('Реванш')}${local?' · '+esc(room.players[i].name):''}</button>`).join('')}</aside></div>
   ${connectionText()?'<p class="status-line">'+esc(connectionText())+'</p>':''}${error?'<p role="alert" class="error">'+esc(t(error))+'</p>':''}</section>`;
   bindRoomToolbar();
@@ -321,8 +323,8 @@ function startDrag(e,source,details,targets){
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,source,targets,active:false,revision,...details};
 }
 function beginDrag(e,owner,source){
-  if(!canInteract()||state.phase!=='move'||owner?.seat!==state.turn)return;
-  const model=targetingModel(currentOptions(owner.figure));
+  if(!canInteract()||state.phase!=='move'||!owner)return;
+  const model=targetingModel(currentOptions(owner.actionFigure));
   startDrag(e,source,{kind:'pawn',owner},model.targets);
 }
 function beginTokenDrag(e,token,source){
@@ -342,7 +344,7 @@ document.addEventListener('pointermove',e=>{
       ghost.className='drag-ghost power-ghost';ghost.innerHTML=powerArt(drag.token.powerId);
       app.querySelector('.board')?.classList.add('power-dragging');
     }else{
-      ghost.className='drag-ghost';ghost.innerHTML=`<img src="${ART.pawn[state.players[drag.owner.seat].god]}" alt="" draggable="false">`;
+      ghost.className='drag-ghost';ghost.innerHTML=`<img src="${pawnArtwork(state,drag.owner.seat)}" alt="" draggable="false">`;
     }
     matchRoot.append(ghost);drag.ghost=ghost;
     for(const el of app.querySelectorAll('[data-cell]'))if(drag.targets.has(el.dataset.cell)){
@@ -370,8 +372,8 @@ document.addEventListener('pointerup',e=>{
   if(d.kind==='power'){
     if(target){selectedToken=d.token;selectTarget(d.targets,target);}
     else{clearDrag();selectedToken=null;error='';renderGame();}
-  }else if(target){figure=d.owner.figure;selectTarget(d.targets,target);}
-  else{clearDrag();figure=d.owner.figure;error=hovered&&hovered!==d.source.dataset.cell?moveBlockReason(state,state.turn,figure,hovered)??'':'';renderGame();}
+  }else if(target){figure=d.owner.actionFigure;selectTarget(d.targets,target);}
+  else{clearDrag();figure=d.owner.actionFigure;error=hovered&&hovered!==d.source.dataset.cell?moveBlockReason(state,state.turn,figure,hovered)??'':'';renderGame();}
 });
 document.addEventListener('pointercancel',clearDrag);
 window.addEventListener('blur',clearDrag);
@@ -404,11 +406,16 @@ function statusIcon(effect){
 function statusBadges(effects){
   return effects.map(e=>`<span class="pawn-effect" aria-hidden="true">${statusIcon(e)}</span>`).join('');
 }
+function pawnArtwork(s,seat){return ART.pawn[seat===neutralSeat(s)?'neutral':s.players[seat]?.god];}
+function controlledAt(s,id){return controlledPawns(s,s.turn).find(p=>p.id===id);}
 function tabletPawns(displayState,i){
-  return `<div class="tablet-pawns" role="group" aria-label="${esc(t('Духи'))}">${[0,1].map(f=>{
-    const statuses=pawnEffectsAt(displayState,i,f),unavailable=pawnUnavailable(displayState,i,f),placed=Boolean(displayState.positions[i]?.[f]);
-    const label=t('Дух ')+(f+1)+(unavailable?' · '+t('Недоступен'):placed?'':' · '+t('Не размещён'));
-    return `<button type="button" class="tablet-pawn ${unavailable?'unavailable':''} ${!placed?'unplaced':''}" data-tablet-pawn="${f}" data-hover-card="pawn" data-hover-seat="${i}" data-hover-figure="${f}" aria-label="${esc(label)}"><img src="${ART.pawn[displayState.players[i].god]}" alt="" draggable="false"><span class="pawn-effects">${statusBadges(statuses)}</span></button>`;
+  const entries=Array.from({length:pawnCount(displayState,i)},(_,f)=>({seat:i,figure:f,actionFigure:f}));
+  if(neutralSeat(displayState)!=null)entries.push({seat:neutralSeat(displayState),figure:0,actionFigure:2});
+  for(const p of controlledPawns(displayState,i))if(!entries.some(e=>e.seat===p.seat&&e.figure===p.figure))entries.push(p);
+  return `<div class="tablet-pawns" role="group" aria-label="${esc(t('Духи'))}">${entries.map(({seat,figure:f,actionFigure})=>{
+    const statuses=pawnEffectsAt(displayState,seat,f),unavailable=seat!==neutralSeat(displayState)&&pawnUnavailable(displayState,seat,f)&&!controlledPawns(displayState,i).some(p=>p.seat===seat&&p.figure===f),placed=Boolean(displayState.positions[seat]?.[f]);
+    const label=seat===neutralSeat(displayState)?t('Угольный дух'):t('Дух ')+(f+1)+(unavailable?' · '+t('Недоступен'):placed?'':' · '+t('Не размещён'));
+    return `<button type="button" class="tablet-pawn ${unavailable?'unavailable':''} ${!placed?'unplaced':''}" data-tablet-pawn="${actionFigure}" data-hover-card="pawn" data-hover-seat="${seat}" data-hover-figure="${f}" aria-label="${esc(label)}"><img src="${pawnArtwork(displayState,seat)}" alt="" draggable="false"><span class="pawn-effects">${statusBadges(statuses)}</span></button>`;
   }).join('')}</div>`;
 }
 function matchPlayer(p,i,inventory,options,position,displayState=state){
@@ -427,25 +434,25 @@ function matchPlayer(p,i,inventory,options,position,displayState=state){
     ${tabletPawns(displayState,i)}
     ${playerEffectsAt(displayState,i).length?`<div class="tablet-statuses" aria-label="${esc(t('Эффекты'))}">${playerEffectsAt(displayState,i).map((e,index)=>`<button type="button" class="tablet-status" data-hover-card="player-status" data-hover-seat="${i}" data-hover-effect="${index}" aria-label="${esc(t(e.label))}">${statusIcon(e)}</button>`).join('')}</div>`:''}
     <div class="token-reserve" role="group" aria-label="${esc(powerLabel)}">${tokenList}</div>
-    ${state.manualCommit&&active&&state.status==='playing'?`<div class="turn-controls"><button class="turn-control" id="undoTurn" aria-label="${t('Отменить действие')}" title="${t('Отменить действие')}" ${!canInteract()||!room.history?.length?'disabled':''}>↶</button><button class="turn-control" id="commitTurn" aria-label="${t('Завершить ход')}" title="${t('Завершить ход')}" ${!canInteract()||!canCommit(state,i)?'disabled':''}>✓</button></div>`:''}
+    ${state.manualCommit&&active&&state.status==='playing'?`<div class="turn-controls"><button class="turn-control" id="undoTurn" aria-label="${t('Отменить действие')}" title="${t('Отменить действие')}" ${!canInteract()||!room.history?.length?'disabled':''}><img src="/assets/undo.webp" alt=""></button><button class="turn-control" id="commitTurn" aria-label="${t('Завершить ход')}" title="${t('Завершить ход')}" ${!canInteract()||!canCommit(state,i)?'disabled':''}><img src="/assets/commit.webp" alt=""></button>${canFinishMove(state,i)?`<button class="turn-control" id="finishMove" aria-label="${t('Перейти к строительству')}" title="${t('Перейти к строительству')}"><img src="/assets/last-build.webp" alt=""></button>`:''}</div>`:''}
     ${position==='bottom'?`<button type="button" id="matchSettings" class="match-settings-toggle ${!local&&connection==='offline'?'offline':''}" aria-label="${esc(t('Управление игрой'))}" title="${esc(t('Управление игрой'))}" aria-haspopup="dialog"><img alt="" draggable="false" src="/assets/match-settings.webp"></button>`:''}
   </div>`;
 }
 function matchOpponents(seats){
   return `<div class="opponent-row">${seats.map(i=>{
     const p=state.players[i],g=CREATURES[p.god],active=state.turn===i;
-    return `<button class="opponent-tablet ${active?'active':''} ${state.eliminated?.includes(i)?'eliminated':''}" data-hover-card="faction" data-hover-seat="${i}" aria-label="${esc(p.name+' · '+t(g.name)+(active?' · '+t('Сейчас ходит'):''))}"><span class="match-avatar"><img src="${ART.avatar[p.god]??ART.portrait[p.god]}" alt=""></span><span class="match-identity"><b>${esc(p.name)}</b><small>${esc(t(g.name))}</small></span></button>`;
+    return `<button class="opponent-tablet material-${i} ${active?'active':''} ${state.eliminated?.includes(i)?'eliminated':''}" data-hover-card="faction" data-hover-seat="${i}" aria-label="${esc(p.name+' · '+t(g.name)+(active?' · '+t('Сейчас ходит'):''))}"><span class="match-avatar"><img src="${ART.avatar[p.god]??ART.portrait[p.god]}" alt=""></span><span class="match-identity"><b>${esc(p.name)}</b><small>${esc(t(g.name))}</small></span></button>`;
   }).join('')}</div>`;
 }
 function matchHoverContent(el){
-  const seat=Number(el.dataset.hoverSeat),p=state?.players[seat];if(!p)return '';
+  const seat=Number(el.dataset.hoverSeat),p=state?.players[seat];if(!state||(!p&&seat!==neutralSeat(state)))return '';
   if(el.dataset.hoverCard==='faction'){
     const card=characterCard(p.god,locale);if(!card)return '';
     return `<div class="hover-faction"><img src="${esc(card.portrait)}" alt=""><div><strong>${esc(card.name)}</strong><small>${esc(card.subtitle)}</small><b>${esc(card.powerName)} · ${esc(card.powerUses)}</b><p>${esc(card.powerDescription)}</p></div></div><p class="hover-lore">${esc(card.lore)}</p>`;
   }
   if(el.dataset.hoverCard==='pawn'){
     const figure=Number(el.dataset.hoverFigure),effects=pawnEffectsAt(state,seat,figure);
-    return `<div class="hover-heading"><span class="hover-art"><img src="${ART.pawn[p.god]}" alt=""></span><div><strong>${esc(t('Дух ')+(figure+1))}</strong><small>${esc(t(CREATURES[p.god].name))}</small></div></div>${effects.length?effects.map(e=>`<p><b>${esc(t(e.label))}</b> — ${esc(t(e.description??e.label))}</p>`).join(''):`<p>${esc(t('Нет действующих эффектов'))}</p>`}`;
+    return `<div class="hover-heading"><span class="hover-art"><img src="${pawnArtwork(state,seat)}" alt=""></span><div><strong>${esc(seat===neutralSeat(state)?t('Угольный дух'):t('Дух ')+(figure+1))}</strong><small>${esc(p?t(CREATURES[p.god].name):t('Общий дух'))}</small></div></div>${effects.length?effects.map(e=>`<p><b>${esc(t(e.label))}</b> — ${esc(t(e.description??e.label))}</p>`).join(''):`<p>${esc(t('Нет действующих эффектов'))}</p>`}`;
   }
   if(el.dataset.hoverCard==='player-status'){
     const e=playerEffectsAt(state,seat)[Number(el.dataset.hoverEffect)];if(!e)return '';
@@ -473,21 +480,21 @@ function towerHTML(c){
   return `<img class="tower" src="${ART.building[c.roof?'roof':c.height]}" alt="" aria-hidden="true" draggable="false">`;
 }
 function tileHTML(id,c,ours,model,lastMarkers,displayState,actionableTiles){
-  const owner=occupiedBy(displayState,id),g=owner?CREATURES[state.players[owner.seat].god]:null;
+  const owner=occupiedBy(displayState,id),g=owner?(owner.seat===neutralSeat(displayState)?{color:'charcoal',name:'Угольный дух'}:CREATURES[state.players[owner.seat].god]):null;
   const options=model.targets.get(id)??[];
   const canPlace=options.some(a=>a.op==='place'),canMove=options.some(a=>a.op==='move'),canBuild=options.some(a=>a.op==='build');
-  const selectable=ours&&state.phase==='move'&&owner?.seat===state.turn;
+  const controlled=controlledAt(state,id),selectable=ours&&state.phase==='move'&&Boolean(controlled);
   const actionable=actionableTiles.has(id),immobile=selectable&&!actionable;
   const effectList=effectsAt(displayState,id),effect=effectList[0];
   const win=options.some(a=>a.winning),powerOnly=canBuild&&options.every(a=>a.powerId);
-  const selected=selectable&&owner.figure===figure;
+  const selected=selectable&&controlled.actionFigure===figure;
   const markers=lastMarkers.get(id)??[],built=markers.some(m=>m.kind==='build'||m.kind==='fire');
   const justMoved=ours&&displayState.pendingMove?.move===id;
   const classes=['tile',c.roof?'roofed':'',selectable?'selectable':'',actionable?'actionable-pawn':'',immobile?'immobile':'',canPlace?'placeable':'',canMove?'legal':'',canBuild?'buildable':'',win?'winning':'',selected?'selected':'',justMoved?'moving-figure':'',built?'last-build':'',effect?'effect-'+effect.kind:'',powerOnly?'power-target':''].filter(Boolean).join(' ');
   const label=[t(buildingLabel(c)),g?t(g.name):'',selectable?(immobile?t('Дух не может перейти'):t('Выбрать духа')):'',...options.map(a=>optionName(a,c)),...effectList.map(e=>t(e.label)),built?t('Последнее действие строительства'):''].filter(Boolean).join(', ');
   const markerFor=a=>a.op==='move'?(a.winning?'★':'•'):a.op==='place'?'◦':a.powerId?powerArt(a.powerId):`<img class="build-target-icon" src="${constructionArt(a.kind)}" alt="" draggable="false">`;
   const marker=options.length?`<span aria-hidden="true" class="action-marker ${canMove?'move-marker-v3':''} ${powerOnly?'token-target-marker':canBuild?'build-target-marker':''}">${options.map(markerFor).join('')}</span>`:'';
-  return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''}><span class="tile-surface"></span>${towerHTML(c)}${effect?.kind==='windfall'?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color} ${pawnUnavailable(displayState,owner.seat,owner.figure)?'unavailable':''}"><img src="${ART.pawn[state.players[owner.seat].god]}" alt="" draggable="false"><span class="pawn-effects">${statusBadges(pawnEffectsAt(displayState,owner.seat,owner.figure))}</span></span>`:''}${marker}${effect?.kind==='ward'?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
+  return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''}><span class="tile-surface"></span>${towerHTML(c)}${effectList.some(e=>e.kind==='windfall')?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color} ${pawnUnavailable(displayState,owner.seat,owner.figure)&&!(ours&&controlled)?'unavailable':''}"><img src="${pawnArtwork(state,owner.seat)}" alt="" draggable="false"><span class="pawn-effects">${statusBadges(pawnEffectsAt(displayState,owner.seat,owner.figure))}</span></span>`:''}${marker}${effectList.some(e=>e.kind==='ward')?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${effectList.filter(e=>['boletus','amanita'].includes(e.kind)).map(e=>`<img class="effect-emblem mushroom" src="${ART.effect[e.kind]}" alt="${esc(t(e.label))}" draggable="false">`).join('')}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
 }
 function selectTarget(targets,id){
   const intent=targetIntent(targets,id);
@@ -496,6 +503,7 @@ function selectTarget(targets,id){
 function renderGame(){
   hoverCard.reset();clearDrag();
   const canAct=canInteract(),allBuildActions=canAct?legalBuilds(state):[];
+  if(canAct&&state.phase==='move'&&state.pendingMove)figure=state.pendingMove.figure;
   const options=turnActions(state,canAct,figure,allBuildActions);
   if(selectedToken&&(!canAct||selectedToken.seat!==state.turn||!playablePowerTargets(options,selectedToken.powerId).length))selectedToken=null;
   const actionableTiles=actionablePawnTiles(state,canAct,allBuildActions);
@@ -510,10 +518,10 @@ function renderGame(){
     <div class="board" aria-label="${t('Игровое поле')}">${Object.entries(displayState.board).map(([id,c])=>tileHTML(id,c,canAct,model,lastMarkers,displayState,actionableTiles)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div></div>
     ${matchPlayer(state.players[bottomSeat],bottomSeat,inventories[bottomSeat],options,'bottom',displayState)}${error?`<div class="board-error" role="alert">${esc(t(error))}</div>`:''}</div></div></section>`;
   for(const tile of app.querySelectorAll('[data-cell]')){
-    const id=tile.dataset.cell,owner=occupiedBy(state,id);
+    const id=tile.dataset.cell,owner=controlledAt(state,id);
     tile.onclick=()=>{
       if(!canAct||pending||performance.now()<suppressClickUntil)return;
-      if(state.phase==='move'&&owner?.seat===state.turn){figure=owner.figure;error='';renderGame();}
+      if(state.phase==='move'&&owner){figure=owner.actionFigure;error='';renderGame();}
       else if(model.targets.has(id))selectTarget(model.targets,id);
       else if(selectedToken){selectedToken=null;error='';renderGame();}
       else if(state.phase==='move'&&figure!==null){error=moveBlockReason(state,state.turn,figure,id)??'';renderGame();}
@@ -533,9 +541,10 @@ function renderGame(){
   }
   for(const button of app.querySelectorAll('[data-tablet-pawn]'))button.onclick=()=>{
     const seat=Number(button.dataset.hoverSeat),f=Number(button.dataset.tabletPawn);
-    if(canInteract()&&state.phase==='move'&&seat===state.turn&&state.positions[seat]?.[f]&&!pawnUnavailable(state,seat,f)){figure=f;renderGame();}
+    if(canInteract()&&state.phase==='move'&&controlledPawns(state,state.turn).some(p=>p.actionFigure===f)){figure=f;renderGame();}
   };
   for(const button of app.querySelectorAll('[data-power-info]'))button.onclick=()=>openPowerInfo(Number(button.dataset.powerInfo));
+  bind('finishMove','click',()=>submit('finishMove'));
   bind('undoTurn','click',()=>submit('undo'));bind('commitTurn','click',()=>submit('commit'));
   bind('matchSettings','click',()=>{clearDrag();syncMatchSettings();$('matchSettingsDialog').showModal();});
   syncMatchSettings();

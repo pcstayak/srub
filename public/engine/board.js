@@ -15,7 +15,7 @@ export function createBoard(){
 }
 export function occupiedBy(state,id){
   if(typeof id!=='string')return null;
-  for(let seat=0;seat<2;seat++){
+  for(let seat=0;seat<state.positions.length;seat++){
     const figure=state.positions[seat].indexOf(id);
     if(figure!==-1)return {seat,figure};
   }

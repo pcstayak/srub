@@ -79,7 +79,7 @@ test('random play including powers preserves invariants and effects expire',()=>
        s=applyBuild(s,s.turn,a.target,a.powerId??null);
      }
      assert(s.effects.every(e=>e.expiresAtTurn>s.turnNumber));assert(s.powerStates.every(p=>p.used>=0&&p.used<=2));
-     assert.equal(new Set(s.positions.flat()).size,4);assert(s.positions.flat().every(p=>!s.board[p].roof));
+     assert.equal(new Set(s.positions.flat()).size,s.positions.flat().length);assert.equal(s.positions.flat().length,s.eliminated?.length?2:4);assert(s.positions.flat().every(p=>!s.board[p].roof));
      assert(Object.values(s.board).every(c=>c.height>=0&&c.height<=3&&(!c.roof||c.height===3)));assert(++n<=81);
    }
  }

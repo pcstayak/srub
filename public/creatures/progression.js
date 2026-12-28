@@ -4,5 +4,9 @@
 export const CHARACTER_GRAPH=Object.freeze([
   Object.freeze({id:'domovoy',region:'trunk',requires:Object.freeze([])}),
   Object.freeze({id:'leshy',region:'trunk',requires:Object.freeze([])}),
+  Object.freeze({id:'wolf',region:'roots',requires:Object.freeze(['leshy'])}),
+  Object.freeze({id:'giant',region:'crown',requires:Object.freeze(['domovoy'])}),
+  Object.freeze({id:'healer',region:'crown',requires:Object.freeze(['domovoy'])}),
+  Object.freeze({id:'witch',region:'roots',requires:Object.freeze(['leshy'])}),
 ]);
-export const STARTER_IDS=Object.freeze(CHARACTER_GRAPH.filter(n=>n.region==='trunk').map(n=>n.id));
+export const STARTER_IDS=Object.freeze(CHARACTER_GRAPH.map(n=>n.id));

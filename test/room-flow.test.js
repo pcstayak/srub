@@ -40,7 +40,7 @@ test('results award room score exactly once; independent votes restart selection
  f=roomAction(f,1,'rematch',{value:true});assert.equal(f.phase,'results');
  f=roomAction(f,0,'rematch',{value:true});assert.equal(f.phase,'lobby');
  assert.equal(f.matchNumber,2);assert.equal(f.nextStartSeat,0);assert.deepEqual(f.score,[0,1]);
- assert(f.players.every(p=>!p.ready&&!p.rematch&&!p.god&&p.unlocked.length===2));
+ assert(f.players.every(p=>!p.ready&&!p.rematch&&!p.god&&p.unlocked.length===6));
  assert.equal(f.game,null);
 });
 test('closing the room prevents additional participants or gameplay',()=>{

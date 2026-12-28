@@ -1,93 +1,104 @@
-// Srub v0.4: core phases, generic board/effects/power dispatch.
+// Core rules; powers and pawn ownership are independent data-driven modules.
 import {CREATURES} from './creatures/catalog.js';
 import {DIRS,key,adjacent,createBoard,occupiedBy,heights,actionAt} from './engine/board.js';
 import {effectsAt,isBlockedByEffect,expireEffects} from './engine/status-effects.js';
 import {createPowerStates,powerInfo,enumerateBuildActions,modifyMoveOptions,runBuildAction,dispatchPowerEvent} from './engine/power-engine.js';
-export {CREATURES,DIRS,key,adjacent,createBoard,occupiedBy,heights,actionAt,effectsAt,powerInfo};
+import {neutralSeat,pawnCount,activeSeats,nextActiveSeat,pawnRef,controlledPawns} from './engine/pawns.js';
+import {consumeMushroom,beginPawnTurn,endPawnTurn} from './engine/mushrooms.js';
+export {CREATURES,DIRS,key,adjacent,createBoard,occupiedBy,heights,actionAt,effectsAt,powerInfo,pawnRef,controlledPawns,neutralSeat,pawnCount};
 export function newGame(players,startSeat=0,{manualCommit=false}={}){
-  if(startSeat!==0&&startSeat!==1)throw Error('Недопустимый первый игрок.');
-  return {manualCommit,board:createBoard(),positions:[[],[]],players,powerStates:createPowerStates(players),effects:[],startSeat,turn:startSeat,turnNumber:1,winner:null,last:null,pendingMove:null,placementCount:0,status:players.length===2?'placing':'waiting',phase:'placement'};
+  if(!Number.isInteger(startSeat)||startSeat<0||startSeat>=players.length||players.length<2||players.length>4)throw Error('Недопустимый первый игрок.');
+  return {manualCommit,board:createBoard(),positions:Array.from({length:players.length===3?4:players.length},()=>[]),players,powerStates:createPowerStates(players),effects:[],pawnEffects:[],eliminated:[],startSeat,turn:startSeat,turnNumber:1,winner:null,last:null,pendingMove:null,placementCount:0,status:'placing',phase:'placement'};
 }
 export function legalPlacements(state,seat=state.turn){
-  if(state.status!=='placing'||state.turn!==seat||state.positions[seat].length>=2)return [];
+  if(state.status!=='placing'||state.turn!==seat)return [];
   return Object.keys(state.board).filter(id=>!occupiedBy(state,id)&&!state.board[id].roof&&state.board[id].height===0);
 }
 export function applyPlacement(state,seat,target){
   if(!legalPlacements(state,seat).includes(target))throw Error('Нельзя поставить духа на эту клетку.');
-  const next=structuredClone(state);
-  next.positions[seat].push(target);next.placementCount++;
-  if(next.placementCount===4){next.status='playing';next.phase='move';next.turn=next.startSeat;dispatchPowerEvent('onTurnStart',next,next.turn);}
-  else next.turn=1-seat;
+  const next=structuredClone(state),owner=neutralSeat(next)!=null&&activeSeats(next).every(s=>next.positions[s].length>=pawnCount(next,s))?neutralSeat(next):seat;
+  next.positions[owner].push(target);next.placementCount++;
+  // Four pieces in every mode: 2+2, 1+1+1+neutral, 1+1+1+1.
+  const total=activeSeats(next).reduce((n,s)=>n+pawnCount(next,s),0)+(neutralSeat(next)!=null?1:0);
+  if(next.positions.flat().length>=total){next.status='playing';next.phase='move';next.turn=activeSeats(next).includes(next.startSeat)?next.startSeat:nextActiveSeat(next,next.startSeat);startTurn(next,next.turn);}
+  else {next.turn=nextActiveSeat(next,seat);while(next.positions[next.turn].length>=pawnCount(next,next.turn)&&!activeSeats(next).every(s=>next.positions[s].length>=pawnCount(next,s)))next.turn=nextActiveSeat(next,next.turn);}
   return next;
 }
-function availableBuilds(state,seat,position,freeFrom=null){
-  const normalBuilds=Object.keys(state.board).filter(id=>adjacent(position,id)&&!state.board[id].roof&&!isBlockedByEffect(state,seat,id,'build')&&(!occupiedBy(state,id)||id===freeFrom)).map(id=>actionAt(state,id));
-  return enumerateBuildActions({state,seat,position,freeFrom,normalBuilds});
+function availableBuilds(state,seat,position,freeFrom=null,pawn=null){
+  const normalBuilds=Object.keys(state.board).filter(id=>adjacent(position,id)&&!state.board[id].roof&&!isBlockedByEffect(state,seat,id,'build',pawn)&&(!occupiedBy(state,id)||id===freeFrom)).map(id=>actionAt(state,id));
+  return enumerateBuildActions({state,seat,position,freeFrom,normalBuilds,pawn});
 }
-// Structures have no owner. A tile's height/ruin state, occupancy and explicit
-// movement effects are the only base movement restrictions.
-function baseMoveBlock(state,seat,from,dest){
+function baseMoveBlock(state,seat,from,dest,pawn){
   const c=state.board[dest];
   if(!c||!adjacent(from,dest))return 'not-adjacent';
   if(c.roof)return 'ruin';
   if(occupiedBy(state,dest))return 'occupied';
-  if(isBlockedByEffect(state,seat,dest,'move'))return 'effect';
+  if(isBlockedByEffect(state,seat,dest,'move',pawn))return 'effect';
   if(c.height>state.board[from].height+1)return 'climb';
   return null;
 }
 function movesRaw(state,seat,figure){
-  const from=state.positions[seat]?.[figure];if(!from)return [];
-  const [q,r]=from.split(',').map(Number);
-  const moves=DIRS.map(([dq,dr])=>key(q+dq,r+dr)).filter(dest=>!baseMoveBlock(state,seat,from,dest));
+  const pawn=pawnRef(state,seat,figure);if(!pawn)return [];
+  const from=pawn.id,[q,r]=from.split(',').map(Number);
+  const moves=DIRS.map(([dq,dr])=>key(q+dq,r+dr)).filter(dest=>!baseMoveBlock(state,seat,from,dest,pawn));
   return modifyMoveOptions({state,seat,figure,from,moves});
 }
 export function isWinningMove(state,seat,figure,dest){
-  const from=state.positions[seat]?.[figure];
+  const from=pawnRef(state,seat,figure)?.id;
   return Boolean(from&&state.board[from].height===2&&state.board[dest]?.height===3&&movesRaw(state,seat,figure).includes(dest));
 }
 export function legalMoves(state,seat=state.turn,figure=0){
-  if(state.status!=='playing'||state.phase!=='move'||state.turn!==seat)return [];
-  return movesRaw(state,seat,figure).filter(dest=>isWinningMove(state,seat,figure,dest)||availableBuilds(state,seat,dest,state.positions[seat][figure]).length>0);
+  if(state.status!=='playing'||state.phase!=='move'||state.turn!==seat||state.pendingMove&&state.pendingMove.figure!==figure)return [];
+  const pawn=pawnRef(state,seat,figure);if(!pawn)return [];
+  return movesRaw(state,seat,figure).filter(dest=>{
+    if(isWinningMove(state,seat,figure,dest))return true;
+    const projected={...state,positions:state.positions.map(p=>[...p]),effects:[...state.effects],pawnEffects:[...(state.pawnEffects??[])]};
+    projected.positions[pawn.seat][pawn.figure]=dest;consumeMushroom(projected,pawn,dest,seat);
+    if(availableBuilds(projected,seat,dest,null,pawn).length)return true;
+    return !state.pendingMove&&(powerInfo(state,seat).power.maxMoves??1)>1&&movesRaw(projected,seat,figure).some(d=>isWinningMove(projected,seat,figure,d)||availableBuilds(projected,seat,d,dest,pawn).length>0);
+  });
 }
-// Shared explanation for invalid taps or drops. Check the exact legal move
-// list first, including winning moves that bypass the construction requirement.
 export function moveBlockReason(state,seat,figure,dest){
   if(state.status!=='playing'||state.phase!=='move'||state.turn!==seat)return 'Сейчас нельзя перемещать духа.';
-  const from=state.positions[seat]?.[figure];
+  const pawn=pawnRef(state,seat,figure),from=pawn?.id;
   if(!from)return 'Сначала выберите своего духа.';
   if(legalMoves(state,seat,figure).includes(dest))return null;
-  const block=baseMoveBlock(state,seat,from,dest);
-  if(block==='climb'&&state.board[dest]?.height===3){
-    return 'В готовую избу можно вселиться только со второго яруса соседнего сруба.';
-  }
-  const messages={
-    'not-adjacent':'Перейти можно только на соседнюю клетку.',
-    ruin:'Руины недоступны для перехода.',
-    occupied:'На этой клетке уже стоит дух.',
-    effect:'Клетка временно закрыта способностью.',
-    climb:'Подниматься можно только на один ярус за ход.',
-  };
+  const block=baseMoveBlock(state,seat,from,dest,pawn);
+  if(block==='climb'&&state.board[dest]?.height===3)return 'В готовую избу можно вселиться только со второго яруса соседнего сруба.';
+  const messages={'not-adjacent':'Перейти можно только на соседнюю клетку.',ruin:'Руины недоступны для перехода.',occupied:'На этой клетке уже стоит дух.',effect:'Клетка временно закрыта способностью.',climb:'Подниматься можно только на один ярус за ход.'};
   if(block)return messages[block];
   if(!movesRaw(state,seat,figure).includes(dest))return 'Переход недоступен из-за способности.';
   return 'После этого перехода не останется доступного строительства.';
 }
 export function legalBuilds(state,seat=state.turn){
   if(state.status!=='playing'||state.phase!=='build'||state.turn!==seat||!state.pendingMove)return [];
-  return availableBuilds(state,seat,state.pendingMove.move);
+  const record=state.pendingMove;
+  return availableBuilds(state,seat,record.move,null,{seat:record.pawnSeat??seat,figure:record.pawnFigure??record.figure});
 }
-export function canTurn(state,seat){return [0,1].some(figure=>legalMoves(state,seat,figure).length>0);}
+export function canTurn(state,seat){return controlledPawns(state,seat).some(p=>legalMoves(state,seat,p.actionFigure).length>0);}
+export function canFinishMove(state,seat=state.turn){return state.status==='playing'&&state.turn===seat&&state.phase==='move'&&Boolean(state.pendingMove)&&availableBuilds(state,seat,state.pendingMove.move,null,{seat:state.pendingMove.pawnSeat??seat,figure:state.pendingMove.pawnFigure??state.pendingMove.figure}).length>0;}
+export function finishMove(state,seat){
+  if(!canFinishMove(state,seat))throw Error('Сначала переместите духа.');
+  return {...state,phase:'build'};
+}
 export function applyMove(state,seat,figure,move){
   if(state.status!=='playing'||state.phase!=='move'||state.turn!==seat)throw Error('Сейчас нельзя перемещать духа.');
-  if(figure!==0&&figure!==1)throw Error('Выберите своего духа.');
   if(!legalMoves(state,seat,figure).includes(move))throw Error('Недопустимый переход.');
-  const next=structuredClone(state),from=next.positions[seat][figure];
-  next.positions[seat][figure]=move;
-  const record={seat,figure,from,move,path:[from,move],action:null,turnNumber:state.turnNumber};
+  const next=structuredClone(state),pawn=pawnRef(next,seat,figure),from=pawn.id;
+  next.positions[pawn.seat][pawn.figure]=move;
+  const prev=state.pendingMove;
+  const record={seat,figure,pawnSeat:pawn.seat,pawnFigure:pawn.figure,from:prev?.from??from,move,path:[...(prev?.path??[from]),move],action:null,turnNumber:state.turnNumber};
+  consumeMushroom(next,pawn,move,seat);
   if(isWinningMove(state,seat,figure,move)){
-    if(next.manualCommit){next.pendingMove=record;next.pendingWinner=seat;next.phase='commit';}else{next.last=record;next.status='ended';next.phase='ended';next.winner=seat;next.reason='height';next.pendingMove=null;}
+    if(next.manualCommit){next.pendingMove=record;next.pendingWinner=seat;next.phase='commit';}
+    else{next.last=record;next.status='ended';next.phase='ended';next.winner=seat;next.reason='height';next.pendingMove=null;}
   }else{
     next.pendingMove=record;next.phase='build';
     dispatchPowerEvent('onMove',next,seat,{move:record});
+    if(record.path.length-1<(powerInfo(next,seat).power.maxMoves??1)){
+      next.phase='move';
+      if(!legalMoves(next,seat,figure).length)next.phase='build';
+    }
   }
   return next;
 }
@@ -97,35 +108,55 @@ export function applyBuild(state,seat,target,powerId=null){
   const action=legalBuilds(state,seat).find(a=>a.target===target&&(a.powerId??null)===powerId);
   if(!action)throw Error('Недопустимое строительство или способность.');
   const next=structuredClone(state);
-  runBuildAction(next,seat,action);
-  dispatchPowerEvent('onBuild',next,seat,{action});
+  runBuildAction(next,seat,action);dispatchPowerEvent('onBuild',next,seat,{action});
   next.pendingMove={...next.pendingMove,action,actions:[...(next.pendingMove.actions??[]),action]};
-  if(next.manualCommit){next.phase='commit';return next;}
+  if(next.manualCommit){
+    if(next.pendingMove.actions.length<(powerInfo(next,seat).power.maxBuilds??1)&&legalBuilds(next,seat).length)return next;
+    next.phase='commit';return next;
+  }
   return finishTurn(next,seat);
 }
 export function canCommit(state,seat=state.turn){
-  return state.status==='playing'&&state.turn===seat&&state.phase==='commit';
+  return state.status==='playing'&&state.turn===seat&&(state.phase==='commit'||state.phase==='build'&&Boolean(state.pendingMove?.actions?.length));
 }
 export function commitTurn(state,seat){
   if(!canCommit(state,seat))throw Error('Завершите ход перед подтверждением.');
   return finishTurn(structuredClone(state),seat);
 }
+function startTurn(next,seat){
+  expireEffects(next);beginPawnTurn(next,seat);dispatchPowerEvent('onTurnStart',next,seat);
+}
+function eliminate(state,seat){
+  state.eliminated??=[];if(!state.eliminated.includes(seat))state.eliminated.push(seat);
+  state.positions[seat]=[];
+  state.effects=state.effects.filter(e=>e.expiresOnSeat!==seat);
+  state.pawnEffects=(state.pawnEffects??[]).filter(e=>e.seat!==seat&&e.controller!==seat);
+}
+function endIfOne(next,reason){
+  const survivors=activeSeats(next);
+  if(survivors.length===1){next.status='ended';next.phase='ended';next.winner=survivors[0];next.reason=reason;next.pendingMove=null;delete next.pendingWinner;return true;}
+  return false;
+}
+function advanceTurn(next,seat){
+  let previous=seat;
+  while(true){
+    next.turn=nextActiveSeat(next,previous);next.turnNumber++;startTurn(next,next.turn);
+    if(canTurn(next,next.turn))return next;
+    eliminate(next,next.turn);if(endIfOne(next,'blocked'))return next;
+    previous=next.turn;
+  }
+}
 function finishTurn(next,seat){
   next.last=next.pendingMove;next.pendingMove=null;
-  if(next.pendingWinner!=null){
-    next.winner=next.pendingWinner;delete next.pendingWinner;
-    next.status='ended';next.phase='ended';next.reason='height';return next;
-  }
-  next.phase='move';dispatchPowerEvent('onTurnEnd',next,seat);
-  next.turn=1-seat;next.turnNumber++;
-  expireEffects(next);
-  dispatchPowerEvent('onTurnStart',next,next.turn);
-  if(!canTurn(next,next.turn)){
-    next.status='ended';next.phase='ended';next.winner=seat;next.reason='blocked';
-  }
-  return next;
+  if(next.pendingWinner!=null){next.winner=next.pendingWinner;delete next.pendingWinner;next.status='ended';next.phase='ended';next.reason='height';return next;}
+  next.phase='move';dispatchPowerEvent('onTurnEnd',next,seat);endPawnTurn(next,seat);
+  return advanceTurn(next,seat);
 }
 export function applyResignation(state,seat){
-  if(!['playing','placing'].includes(state.status))throw Error('Игра не началась или уже окончена.');
-  return {...state,status:'ended',phase:'ended',winner:1-seat,reason:'resign',pendingMove:null};
+  if(!['playing','placing'].includes(state.status)||state.eliminated?.includes(seat))throw Error('Игра не началась или уже окончена.');
+  const next=structuredClone(state);next.eliminated??=[];eliminate(next,seat);
+  if(endIfOne(next,'resign')||seat!==state.turn)return next;
+  next.pendingMove=null;delete next.pendingWinner;
+  if(next.status==='placing'){next.turn=nextActiveSeat(next,seat);return next;}
+  next.phase='move';return advanceTurn(next,seat);
 }

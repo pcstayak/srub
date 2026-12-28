@@ -1,12 +1,13 @@
 // Presentation only: all original illustrations are replaceable without rule changes.
 export const ART = Object.freeze({
   preview: '/assets/board-preview.webp',
-  pawn: Object.freeze({domovoy:'/assets/domovoy.webp',leshy:'/assets/leshy.webp'}),
-  avatar: Object.freeze({domovoy:'/assets/avatar-domovoy.webp',leshy:'/assets/avatar-leshy.webp'}),
-  portrait: Object.freeze({domovoy:'/assets/portrait-domovoy.webp',leshy:'/assets/portrait-leshy.webp'}),
+  pawn: Object.freeze({neutral:'/assets/neutral.webp',wolf:'/assets/wolf.webp',giant:'/assets/giant.webp',healer:'/assets/healer.webp',witch:'/assets/witch.webp',domovoy:'/assets/domovoy.webp',leshy:'/assets/leshy.webp'}),
+  avatar: Object.freeze({wolf:'/assets/avatar-wolf.webp',giant:'/assets/avatar-giant.webp',healer:'/assets/avatar-healer.webp',witch:'/assets/avatar-witch.webp',domovoy:'/assets/avatar-domovoy.webp',leshy:'/assets/avatar-leshy.webp'}),
+  portrait: Object.freeze({wolf:'/assets/portrait-wolf.webp',giant:'/assets/portrait-giant.webp',healer:'/assets/portrait-healer.webp',witch:'/assets/portrait-witch.webp',domovoy:'/assets/portrait-domovoy.webp',leshy:'/assets/portrait-leshy.webp'}),
   building: Object.freeze({1:'/assets/tier-1.webp',2:'/assets/tier-2.webp',3:'/assets/house.webp',roof:'/assets/ruin.webp'}),
-  effect: Object.freeze({ward:'/assets/ward.webp',windfall:'/assets/windfall.webp'}),
-  powerToken: Object.freeze({obereg:'/assets/ward.webp',burelom:'/assets/windfall.webp'}),
+  effect: Object.freeze({boletus:'/assets/boletus.webp',amanita:'/assets/amanita.webp',ward:'/assets/ward.webp',windfall:'/assets/windfall.webp'}),
+  status: Object.freeze({immunity:'/assets/boletus.webp',possession:'/assets/amanita.webp'}),
+  powerToken: Object.freeze({wolfStride:'/assets/wolf.webp',giantCraft:'/assets/giant.webp',boletus:'/assets/boletus.webp',amanita:'/assets/amanita.webp',obereg:'/assets/ward.webp',burelom:'/assets/windfall.webp'}),
   lastAction: Object.freeze({build:'/assets/last-build.webp',fire:'/assets/last-fire.webp'}),
 });
 

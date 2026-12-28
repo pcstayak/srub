@@ -66,7 +66,7 @@ test('random complete matches terminate with valid occupancy, heights and roof p
    const figure=f[Math.floor(Math.random()*f.length)],moves=legalMoves(s,s.turn,figure);
    s=applyMove(s,s.turn,figure,moves[Math.floor(Math.random()*moves.length)]);
    if(s.status==='playing'){const b=legalBuilds(s);assert(b.length);s=applyBuild(s,s.turn,b[Math.floor(Math.random()*b.length)].target);}
-   assert.equal(new Set(s.positions.flat()).size,4);assert(s.positions.flat().every(p=>!s.board[p].roof));assert(Object.values(s.board).every(c=>c.height>=0&&c.height<=3&&(!c.roof||c.height===3)));assert(++n<=77);
+   assert.equal(new Set(s.positions.flat()).size,s.positions.flat().length);assert.equal(s.positions.flat().length,s.eliminated?.length?2:4);assert(s.positions.flat().every(p=>!s.board[p].roof));assert(Object.values(s.board).every(c=>c.height>=0&&c.height<=3&&(!c.roof||c.height===3)));assert(++n<=77);
   }
   assert(s.winner===0||s.winner===1);
  }

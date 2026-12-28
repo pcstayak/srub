@@ -1,15 +1,16 @@
 // Room lifecycle is separate from the board engine. Serializable, server authoritative,
 // and shared with the local practice mode. Progression can supply individual arsenals later.
 import {STARTER_CREATURES,CREATURES} from './creatures/catalog.js';
-import {newGame,applyPlacement,applyMove,applyBuild,applyResignation,commitTurn} from './rules.js';
+import {newGame,applyPlacement,applyMove,applyBuild,applyResignation,commitTurn,finishMove} from './rules.js';
 export const COUNTDOWN_MS=3000;
 const player=name=>({name,god:null,unlocked:[...STARTER_CREATURES],ready:false,rematch:false});
 const counters=()=>({moves:0,builds:0,powers:0});
-export function createLobby(name,startSeat=0,{manualCommit=true}={}){
-  return {manualCommit,phase:'lobby',players:[player(name)],game:null,matchNumber:1,nextStartSeat:startSeat,countdownEndsAt:null,score:[0,0],stats:[counters(),counters()],result:null,closedBy:null};
+export function createLobby(name,startSeat=0,{manualCommit=true,capacity=2}={}){
+  capacity=Math.max(2,Math.min(4,Number(capacity)||2));
+  return {manualCommit,capacity,phase:'lobby',players:[player(name)],game:null,matchNumber:1,nextStartSeat:startSeat,countdownEndsAt:null,score:Array(capacity).fill(0),stats:Array.from({length:capacity},counters),result:null,closedBy:null};
 }
 export function joinLobby(flow,name){
-  if(flow.phase!=='lobby'||flow.players.length!==1)throw Error('В комнате уже два игрока или она закрыта.');
+  if(flow.phase!=='lobby'||flow.players.length>=(flow.capacity??2))throw Error('В комнате уже два игрока или она закрыта.');
   return {...flow,players:[...flow.players,player(name)]};
 }
 // Resolve the shared timestamp without a background timer or extra datastore write.
@@ -22,7 +23,7 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
   flow=advanceRoom(flow,now);
   if(!flow.players[seat])throw Error('Неизвестный участник.');
   if(flow.phase==='closed')throw Error('Комната закрыта.');
-  const next=structuredClone(flow),p=next.players[seat],other=next.players[1-seat];
+  const next=structuredClone(flow),p=next.players[seat],capacity=next.capacity??2;
   if(op==='leave'){
     if(next.phase==='game')throw Error('Сначала завершите партию.');
     next.phase='closed';next.closedBy=seat;return next;
@@ -32,15 +33,15 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
     if(data.god===null){p.god=null;return next;}
     if(!p.unlocked.includes(data.god)||!Object.hasOwn(CREATURES,data.god))throw Error('Этот персонаж недоступен.');
     // Keep pieces visually distinct while the roster has only two starter characters.
-    if(other?.god===data.god)throw Error('Персонаж уже выбран соперником.');
+    if(next.players.some((other,i)=>i!==seat&&other.god===data.god))throw Error('Персонаж уже выбран соперником.');
     p.god=data.god;return next;
   }
   if(op==='ready'){
     if(!['lobby','countdown'].includes(next.phase))throw Error('Выбор персонажей уже завершён.');
     if(typeof data.value!=='boolean')throw Error('Некорректная готовность.');
-    if(data.value&&(!p.god||!other))throw Error('Выберите персонажа и дождитесь соперника.');
+    if(data.value&&(!p.god||next.players.length<capacity))throw Error('Выберите персонажа и дождитесь соперника.');
     p.ready=data.value;
-    if(next.players.length===2&&next.players.every(x=>x.ready&&x.god)){
+    if(next.players.length===capacity&&next.players.every(x=>x.ready&&x.god)){
       if(next.phase!=='countdown'){next.phase='countdown';next.countdownEndsAt=now+COUNTDOWN_MS;}
     }else{next.phase='lobby';next.countdownEndsAt=null;}
     return next;
@@ -50,9 +51,9 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
     if(typeof data.value!=='boolean')throw Error('Некорректный голос.');
     p.rematch=data.value;
     if(next.players.every(x=>x.rematch)){
-      next.phase='lobby';next.matchNumber++;next.nextStartSeat=1-next.game.startSeat;
+      next.phase='lobby';next.matchNumber++;next.nextStartSeat=(next.game.startSeat+1)%capacity;
       next.players.forEach(x=>{x.god=null;x.ready=false;x.rematch=false;});
-      next.game=null;next.result=null;next.stats=[counters(),counters()];
+      next.game=null;next.result=null;next.stats=Array.from({length:capacity},counters);
     }
     return next;
   }
@@ -70,7 +71,8 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
     const action=(next.game.pendingMove??next.game.last).action;
     if(action.kind!=='power')next.stats[seat].builds++;
     if(action.powerId)next.stats[seat].powers++;
-  }else if(op==='commit'){next.game=commitTurn(was,seat);next.history=[];}
+  }else if(op==='finishMove'){next.game=finishMove(was,seat);}
+  else if(op==='commit'){next.game=commitTurn(was,seat);next.history=[];}
   else if(op==='undo'){
     if(!was.manualCommit||was.turn!==seat||!next.history?.length)throw Error('Нет действий для отмены.');
     const previous=next.history.pop();next.game=previous.game;next.stats=previous.stats;

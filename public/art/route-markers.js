@@ -31,6 +31,6 @@ export function routeEdges(record){
 // existing status art rather than a misleading hammer.
 export function routeMarkers(record){
   const map=new Map();
-  if(record?.action?.target&&record.action.kind!=='power')map.set(record.action.target,[{kind:record.action.kind==='roof'?'fire':'build'}]);
+  for(const action of record?.actions??(record?.action?[record.action]:[]))if(action.kind!=='power')map.set(action.target,[{kind:action.kind==='roof'?'fire':'build'}]);
   return map;
 }
