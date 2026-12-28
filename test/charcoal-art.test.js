@@ -14,3 +14,10 @@ test('both charcoal outlines are distinct, lossless transparent WebP stamps',asy
  }
  assert.notDeepEqual(masks[0],masks[1]);
 });
+
+test('charcoal readiness marks are static rather than running or pulsing',async()=>{
+ const css=await readFile(new URL('../public/style.css',import.meta.url),'utf8');
+ const section=css.slice(css.indexOf('/* Repeated dry-brush'),css.indexOf('.tile.legal::before'));
+ assert.match(section,/mask:var\(--charcoal-stamp\)/);
+ assert.doesNotMatch(section,/animation:|@keyframes|repeating-conic-gradient/);
+});

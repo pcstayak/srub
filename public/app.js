@@ -28,7 +28,7 @@ function syncBoardFocusButton(){
   const button=$('matchFullscreen');if(!button)return;
   const active=boardFocus.active(),label=t(active?'Выйти из полноэкранного режима':'На весь экран');
   button.setAttribute('aria-pressed',String(active));button.setAttribute('aria-label',label);button.title=label;
-  button.classList.toggle('focus-active',active);
+  $('matchFullscreenLabel').textContent=label;
 }
 function renderChrome(){
   document.documentElement.lang=locale;
@@ -395,6 +395,7 @@ function matchPlayer(p,i,inventory,options,position){
     <button type="button" class="match-avatar" data-power-info="${i}" title="${esc(t(info.power.name))}" aria-label="${esc(t('Справка о способности')+': '+t(info.power.name))}"><img src="${ART.pawn[p.god]}" alt="" draggable="false"></button>
     <div class="match-identity"><b title="${esc(p.name)}"><span class="match-turn-dot" aria-label="${t(active?'Сейчас ходит':'Ожидает')}"></span><span class="match-name">${esc(p.name)}${you?' <span class="muted">'+t('(вы)')+'</span>':''}</span></b><small>${t(g.name)}</small></div>
     ${placement}<div class="token-reserve" role="group" aria-label="${esc(powerLabel)}">${tokenList}</div>
+    ${position==='top'?`<button type="button" id="matchSettings" class="match-settings-toggle ${!local&&connection==='offline'?'offline':''}" aria-label="${esc(t('Управление игрой'))}" title="${esc(t('Управление игрой'))}" aria-haspopup="dialog"><img alt="" draggable="false" src="/assets/match-settings.webp"></button>`:''}
   </div>`;
 }
 function openPowerInfo(seat){
@@ -445,16 +446,9 @@ function renderGame(){
   const displayLast=displayState.pendingMove??displayState.last;
   const lastMarkers=routeMarkers(displayLast),edges=routeEdges(displayLast);
   const [topSeat,bottomSeat]=displayOrder();
-  const connectionLabel=local?t('Локально'):connection==='offline'?t('Нет связи. Восстанавливаем…'):pending?t('Сохраняем…'):t('Онлайн');
-  const turnLabel=state.status==='placing'?t('Расстановка духов'):t('Ход ')+state.turnNumber;
   app.innerHTML=`<section class="game board-first-game">
   <div class="match-table board-wrap ${pending?'busy':''}"><div class="board-stage">${matchPlayer(state.players[topSeat],topSeat,inventories[topSeat],options,'top')}
-    <div class="match-toolbar" role="group" aria-label="${esc(t('Управление игрой'))}">
-      <div class="match-tools"><span class="match-turn-number" title="${esc(turnLabel)}" aria-label="${esc(turnLabel)}">${state.status==='placing'?'◈':'#'+state.turnNumber}</span><span class="match-connection ${connection==='offline'?'offline':''} ${pending?'syncing':''}" aria-label="${esc(connectionLabel)}" title="${esc(connectionLabel)}"><i></i></span>${!local?`<span class="match-code">${esc(session.code)}</span>`:''}</div>
-      <div class="match-meta"><button type="button" class="match-control match-resign" id="resign" ${pending?'disabled':''}>${t('Сдаться')}</button><button type="button" class="match-control match-fullscreen" id="matchFullscreen" aria-label="${esc(t('На весь экран'))}" title="${esc(t('На весь экран'))}" aria-pressed="false"><span class="fullscreen-glyph" aria-hidden="true"></span></button></div>
-    </div>
     <div class="board" aria-label="${t('Игровое поле')}">${Object.entries(displayState.board).map(([id,c])=>tileHTML(id,c,canAct,model,lastMarkers,displayState,actionableTiles)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div></div>
-    <div class="match-aux"><button class="match-control" id="matchRules" type="button" aria-label="${esc(t('Правила игры'))}">${t('Правила игры')}</button><div class="match-language" role="group" aria-label="${esc(t('Язык'))}"><button type="button" class="match-control" data-match-language="ru" aria-pressed="${locale==='ru'}" aria-label="Русский">RU</button><span aria-hidden="true">/</span><button type="button" class="match-control" data-match-language="en" aria-pressed="${locale==='en'}" aria-label="English">EN</button></div></div>
     ${matchPlayer(state.players[bottomSeat],bottomSeat,inventories[bottomSeat],options,'bottom')}${error?`<div class="board-error" role="alert">${esc(t(error))}</div>`:''}</div></div></section>`;
   for(const tile of app.querySelectorAll('[data-cell]')){
     const id=tile.dataset.cell,owner=occupiedBy(state,id);
@@ -479,13 +473,22 @@ function renderGame(){
     if(ready)button.onpointerdown=e=>beginTokenDrag(e,token,button);
   }
   for(const button of app.querySelectorAll('[data-power-info]'))button.onclick=()=>openPowerInfo(Number(button.dataset.powerInfo));
-  bind('resign','click',()=>{if(!pending)$('resignDialog').showModal();});
-  bind('matchFullscreen','click',()=>{clearDrag();void boardFocus.toggle();});
-  bind('matchRules','click',()=>dlg.showModal());
-  for(const button of app.querySelectorAll('[data-match-language]'))button.onclick=()=>switchLocale(button.dataset.matchLanguage);
+  bind('matchSettings','click',()=>{clearDrag();syncMatchSettings();$('matchSettingsDialog').showModal();});
+  syncMatchSettings();
+}
+function syncMatchSettings(){
+  if(!state||room?.phase!=='game')return;
+  const status=local?t('Локально'):connection==='offline'?t('Нет связи. Восстанавливаем…'):pending?t('Сохраняем…'):t('Онлайн');
+  const turn=state.status==='placing'?t('Расстановка духов'):t('Ход ')+state.turnNumber;
+  $('matchSettingsStatus').innerHTML=`<span>${esc(turn)}</span>${local?'':`<span class="match-code">${esc(session.code)}</span><span class="match-connection ${connection==='offline'?'offline':''} ${pending?'syncing':''}"><i aria-hidden="true"></i>${esc(status)}</span>`}`;
+  $('resign').disabled=pending;
   syncBoardFocusButton();
 }
-function render(){clearDrag();clearInterval(countdownTimer);if(room?.phase!=='game'){boardFocus.leaveMatch();for(const id of ['abilityDialog','resignDialog'])if($(id)?.open)$(id).close();}if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(['lobby','results'].includes(room.phase)&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(room.phase==='results')renderResults();else if(room.phase==='game')renderGame();else renderRoomLobby();}
+bind('closeMatchSettings','click',()=>$('matchSettingsDialog').close());
+bind('matchFullscreen','click',()=>{if(room?.phase!=='game')return;$('matchSettingsDialog').close();clearDrag();void boardFocus.toggle();});
+bind('matchRules','click',()=>{$('matchSettingsDialog').close();dlg.showModal();});
+bind('resign','click',()=>{if(room?.phase==='game'&&!pending){$('matchSettingsDialog').close();$('resignDialog').showModal();}});
+function render(){clearDrag();clearInterval(countdownTimer);if(room?.phase!=='game'){boardFocus.leaveMatch();for(const id of ['abilityDialog','resignDialog','matchSettingsDialog'])if($(id)?.open)$(id).close();if(app.querySelector('.board-first-game')&&dlg.open)dlg.close();}if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(['lobby','results'].includes(room.phase)&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(room.phase==='results')renderResults();else if(room.phase==='game')renderGame();else renderRoomLobby();}
 bind('cancelResign','click',()=>$('resignDialog').close());
 bind('confirmResign','click',()=>{const d=$('resignDialog');d.close();if(room?.phase==='game'&&!pending)void submit('resign');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&!local)poll();else clearTimeout(timer);});

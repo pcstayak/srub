@@ -1,6 +1,6 @@
 // Original procedural dry-charcoal stamps for the readiness outlines.
 // Generate reproducibly at high resolution; only opacity is retained.
-// CSS colors the stamps and moves a soft pressure wave around their perimeter.
+// CSS colors the static stamps; the visible pressure variation is drawn into them.
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {mkdirSync} from 'node:fs';
@@ -35,26 +35,33 @@ function stamp(name,w,h,isRing,seed){
   const pixels=Buffer.alloc(w*h);
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
     const x=(i+.5)/w,y=(j+.5)/w;
-    // A bent stroke center, pressure variation, and a rough, crumbling edge.
-    const drift=(noise(x,y,11,seed)-.5)*.020+(noise(x,y,34,seed+1)-.5)*.010;
-    const pressure=noise(x,y,8,seed+2);
-    const width=(isRing?.067:.040)+(pressure-.5)*(isRing?.048:.044);
-    const center=isRing?.416:.043;
+    // A single hand-drawn contour made from overlapping, uneven passes.
+    // Low-frequency drift is larger than the fine broken graphite edges.
+    const drift=(noise(x,y,6.8,seed)-.5)*.031+(noise(x,y,23,seed+1)-.5)*.013;
+    const pressure=noise(x,y,5.1,seed+2);
+    const width=(isRing?.049:.028)+(pressure-.5)*(isRing?.071:.049);
+    const center=isRing?.418:.036;
     const d=isRing?Math.hypot(x-.5,y-.5):hexDistance(x,y);
-    const edge=width-Math.abs(d-center-drift);
-    const fray=(noise(x,y,105,seed+3)-.5)*(isRing?.026:.020);
-    const shape=smooth(-.006,.010,edge+fray);
+    const signed=d-center-drift;
+    const fray=(noise(x,y,112,seed+3)-.5)*(isRing?.023:.014);
+    const primary=smooth(-.004,.006,width-Math.abs(signed)+fray);
+    // Partial second strokes, like an artist lifting and reapplying the coal.
+    const doubled=noise(x,y,7.2,seed+11);
+    const secondary=smooth(-.002,.004,(isRing?.013:.007)-Math.abs(signed-(isRing?.068:.045)+(noise(x,y,15,seed+12)-.5)*.013))
+      *smooth(.42,.77,doubled)*.72;
+    // Faint broken charcoal dust just outside the confident stroke.
+    const dust=smooth(-.003,.009,width+.015-Math.abs(signed))*smooth(.58,.83,noise(x,y,85,seed+13))*.31;
+    const shape=Math.max(primary,secondary,dust);
     if(shape<=0)continue;
-    // Dry media is deposited into the tooth of the paper rather than
-    // producing an even fill. The low-frequency pores survive downscaling.
-    const coarse=noise(x,y,isRing?34:52,seed+4);
-    const fine=noise(x,y,isRing?100:135,seed+5);
+    const coarse=noise(x,y,isRing?42:58,seed+4);
+    const fine=noise(x,y,isRing?123:158,seed+5);
     const flecks=hash(i,j,seed+6);
-    const pores=smooth(.20,.50,coarse*.70+fine*.30);
-    const tooth=.82+.18*noise(x,y,240,seed+7,.68);
-    const abrasion=smooth(.15,.48,noise(x,y,17,seed+8));
-    const pinholes=flecks<.07?flecks/.07*.30:1;
-    const a=shape*(.20+.80*pores)*tooth*(.52+.48*abrasion)*pinholes;
+    const pores=smooth(.22,.59,coarse*.65+fine*.35);
+    const tooth=.84+.16*noise(x,y,245,seed+7,.64);
+    const abrasion=smooth(.14,.58,noise(x,y,13,seed+8));
+    const pinholes=flecks<.045?flecks/.045*.26:1;
+    const core=1-smooth(.55,1,Math.abs(signed)/Math.max(width,.004));
+    const a=shape*(.26+.74*pores)*tooth*(.49+.51*abrasion)*pinholes*(.76+.24*core);
     pixels[j*w+i]=Math.round(clamp(a)*255);
   }
   execFileSync('magick',[

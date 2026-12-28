@@ -1,7 +1,11 @@
-# Srub / Сруб — v0.6.11
+# Srub / Сруб — v0.6.13
 
 An original, small Russian/English 1v1 strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The base mechanics are unchanged; v0.6 revises Оберег and adds a full room lifecycle.
+
+## Match settings token and static charcoal (v0.6.13)
+
+The playing field contains no administrative controls between its tablets and hexes. A carved settings token on the viewer's tablet opens a compact dialog with match/turn information, the online room code and connection status (where applicable), rules, fullscreen and surrender. The RU/EN selector is available only on the landing screen. The dialog is inside the persistent fullscreen root, and incoming room updates continue while it is open. Active pawn and token outlines are static dry-charcoal marks with uneven pressure, partial second strokes and dust; the running animation has been removed. Cormorant Garamond Bold is bundled with its OFL license for player names and prominent labels; locally hosted Lora remains for smaller text. Both fonts cover Cyrillic and Latin. No game rules or online behavior changed.
 
 ## Board-only match and forest-floor details (v0.6.11)
 

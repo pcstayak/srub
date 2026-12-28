@@ -1,6 +1,7 @@
 /* Srub — illustrated autumn theme. State and input remain in the game engine. */
 @font-face{font-family:Lora;src:url('/fonts/lora-regular.woff') format('woff');font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:Lora;src:url('/fonts/lora-bold.woff') format('woff');font-weight:600 900;font-style:normal;font-display:swap}
+@font-face{font-family:Lora;src:url('/fonts/lora-bold.woff') format('woff');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Cormorant Garamond";src:url('/fonts/cormorant-bold.woff') format('woff');font-weight:700;font-style:normal;font-display:swap}
 :root{
   color-scheme:light;
   --paper:#f8f2e6;--page:#ede5d6;--ink:#352e29;--muted:#71695e;--line:#c9bda8;
@@ -17,7 +18,7 @@ img{display:block;max-width:100%;user-select:none;-webkit-user-drag:none}
 h1,h2,h3,p{margin-top:0}h1{font-size:clamp(48px,7vw,88px);font-weight:normal;line-height:1;letter-spacing:-2px;margin:0 0 16px}h2{font-weight:normal;font-size:27px;margin-bottom:12px}h3{font-weight:normal;font-size:22px;margin:0 0 8px}p{line-height:1.5}
 .page{max-width:1210px;margin:auto;padding:0 30px;min-height:100vh;display:flex;flex-direction:column}
 .topbar{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);height:77px}
-.brand{font-family:Lora,Georgia,serif;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;letter-spacing:2px;font-weight:bold;font-size:19px}
+.brand{font-family:"Cormorant Garamond",Lora,Georgia,serif;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;letter-spacing:1px;font-weight:700;font-size:24px}
 .brand-mark{width:45px;height:45px;flex:none;font-size:0;background:url('/assets/gate.webp') center/contain no-repeat}
 .brand small{display:block;font:11px Arial,sans-serif;color:var(--muted);letter-spacing:.3px;margin-top:4px}
 .quiet{border:1px solid var(--line);background:#fff9ed55;padding:9px 14px;color:var(--ink);border-radius:5px;font-size:14px}
@@ -77,28 +78,21 @@ footer{display:flex;justify-content:space-between;color:var(--muted);border-top:
 .tile.selectable{cursor:grab;touch-action:none}.tile.selectable:active{cursor:grabbing}
 .tile.placeable::before{background:#8f815f}.tile.placeable .tile-surface{background:#faf2db3b}
 .tile.selectable .tile-surface{background:#b5b58c2e}
-/* Dry-charcoal stamps. Their alpha contains irregular thickness, rubbed
-   edges, tiny transparent pores and pressure variations. A soft moving
-   darkening travels over the actual grain rather than forming sharp dashes. */
-@property --charcoal-phase{syntax:"<angle>";initial-value:0deg;inherits:false}
-@keyframes charcoal-march{from{--charcoal-phase:0deg}to{--charcoal-phase:30deg}}
+/* Repeated dry-brush marks feel like marks on the board itself.
+   A static charcoal stroke is readable without artificial light or motion. */
 .tile.actionable-pawn::after,.power-slot.playable::after{
   content:"";position:absolute;pointer-events:none;
-  background:repeating-conic-gradient(from var(--charcoal-phase),#28221e 0deg 14deg,#28221eda 17deg,#28221e55 23deg,#28221e 30deg);
+  background:#28231e;
   -webkit-mask:var(--charcoal-stamp) center/100% 100% no-repeat;
   mask:var(--charcoal-stamp) center/100% 100% no-repeat;
   mask-mode:alpha;
-  animation:charcoal-march 1.05s linear infinite;
 }
 .tile.actionable-pawn::after{
   inset:0;z-index:2;--charcoal-stamp:url('/assets/charcoal-hex.webp');
 }
 .tile.actionable-pawn:not(.selected):not(.moving-figure) .tile-surface{background:#fcf5e926}
-.tile.actionable-pawn.selected::after,.power-slot.token-selected::after{background:#28221e;animation:none}
-.tile.actionable-pawn.dragging-source::after,.power-slot.dragging-source::after{visibility:hidden;animation:none}
-@media(prefers-reduced-motion:reduce){
-  .tile.actionable-pawn::after,.power-slot.playable::after{animation:none;background:#28221e}
-}
+.tile.actionable-pawn.selected::after,.power-slot.token-selected::after{background:#191612}
+.tile.actionable-pawn.dragging-source::after,.power-slot.dragging-source::after{visibility:hidden}
 
 .tile.legal::before,.tile.drag-legal::before{background:#4c7049}
 .tile.legal .tile-surface,.tile.drag-legal .tile-surface{background:#a4bd8273}
@@ -332,6 +326,7 @@ button.tree-node:focus-visible{outline:2px solid var(--moss);outline-offset:1px}
 }
 body:has(.board-first-game) .topbar,body:has(.board-first-game) footer{display:none}
 body:has(.board-first-game) #matchRoot{display:grid;place-items:center}
+#matchRoot:has(.board-first-game) dialog{font-family:Lora,Georgia,serif}
 #matchRoot #app{width:100%;min-width:0}
 /* Stable fullscreen root survives every match render and contains both
    dialogs and the drag ghost. The fallback is an in-window board-only view. */
@@ -346,41 +341,43 @@ body:has(#matchRoot.is-board-focus){overflow:hidden}
   width:min(calc(100vw - 18px),calc((100dvh - 18px)*.8),1200px);
   max-width:none;padding:0;
 }
-.match-toolbar,.match-aux{
-  position:absolute;left:50%;transform:translate(-50%,-50%);z-index:9;
-  width:60%;display:flex;align-items:center;justify-content:space-between;gap:4px;
-  color:#5c4939;font:600 clamp(10px,2.05cqw,14px)/1.1 Lora,Georgia,serif;
+/* Match controls live in a single player-side settings token. Only a
+   disconnected session shows a small warning mark on the token. */
+.match-settings-toggle{
+  flex:none;position:relative;display:grid;place-items:center;
+  width:clamp(29px,6.2cqw,43px);height:clamp(29px,6.2cqw,43px);
+  margin-left:clamp(2px,.9cqw,7px);padding:3px;border:0;border-radius:50%;
+  background:transparent;cursor:pointer;isolation:isolate;
 }
-.match-toolbar{top:15.6%}
-.match-aux{top:84.3%;color:#75624c;font-size:clamp(9px,1.8cqw,12px)}
-.match-tools,.match-meta,.match-language{display:flex;align-items:center;gap:clamp(3px,1.1cqw,8px);min-width:0}
-.match-turn-number{min-width:20px;text-align:center;font-weight:700;color:#5a4939;font-variant-numeric:tabular-nums}
-.match-code{font-size:clamp(9px,1.85cqw,13px);letter-spacing:.06em;font-variant-numeric:tabular-nums;color:#75624c}
-.match-control{
-  border:0;padding:3px clamp(3px,1cqw,7px);min-height:clamp(24px,4.3cqw,32px);
-  background:transparent;color:inherit;font:inherit;white-space:nowrap;line-height:1.15;
-  border-radius:3px;cursor:pointer;
+.match-settings-toggle img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 1px #49352266);pointer-events:none}
+.match-settings-toggle:hover{filter:brightness(1.08)}
+.match-settings-toggle:active{transform:translateY(1px)}
+.match-settings-toggle.offline::after{content:"";position:absolute;right:0;top:0;width:8px;height:8px;background:#9f4936;border:1px solid #f5e0bc;border-radius:50%}
+.match-settings-dialog{
+  width:min(350px,calc(100% - 28px));max-height:90dvh;padding:19px 21px;
+  background:#f4e6cd;border:1px solid #8e7151;border-radius:6px;
+  box-shadow:0 14px 40px #2d221f55,inset 0 0 0 3px #d6b68a45;
 }
-.match-control:hover:not(:disabled){background:#a78a5c24;text-decoration:underline;text-underline-offset:3px}
-.match-control:focus-visible{outline-offset:1px}
-.match-resign{color:#8c4937}
-.match-fullscreen{display:grid;place-items:center;min-width:clamp(24px,4.4cqw,34px);color:#48392e}
-.fullscreen-glyph{
-  width:clamp(13px,2.8cqw,19px);aspect-ratio:1;display:block;
-  background:
-    linear-gradient(currentColor,currentColor) left top/36% 2px no-repeat,linear-gradient(currentColor,currentColor) left top/2px 36% no-repeat,
-    linear-gradient(currentColor,currentColor) right top/36% 2px no-repeat,linear-gradient(currentColor,currentColor) right top/2px 36% no-repeat,
-    linear-gradient(currentColor,currentColor) left bottom/36% 2px no-repeat,linear-gradient(currentColor,currentColor) left bottom/2px 36% no-repeat,
-    linear-gradient(currentColor,currentColor) right bottom/36% 2px no-repeat,linear-gradient(currentColor,currentColor) right bottom/2px 36% no-repeat;
+.match-settings-dialog h2{font:700 29px/1 "Cormorant Garamond",Lora,Georgia,serif;color:#463222;margin:2px 0 14px}
+.match-settings-dialog .dialog-top{align-items:center;gap:8px}
+.match-settings-dialog .dialog-top .quiet{flex:none;padding:6px 9px;margin-top:-10px}
+.match-settings-status{
+  display:flex;flex-wrap:wrap;align-items:center;gap:7px;
+  padding:10px 0 13px;border-bottom:1px solid #bfa47c;color:#685540;font:12px/1.3 Lora,Georgia,serif;
 }
-.focus-active .fullscreen-glyph{transform:scale(.8)}
-.match-language{gap:0}
-.match-language .match-control{color:#8a755b;min-width:22px}
-.match-language .match-control[aria-pressed="true"]{color:#44362b;font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.match-connection{display:grid;place-items:center;min-width:12px;height:24px}
-.match-connection i{display:block;width:8px;height:8px;border-radius:50%;background:#65865b;box-shadow:0 0 0 3px #65865b18}
-.match-connection.offline i{background:var(--danger);box-shadow:0 0 0 3px #903d2e18}
-.match-connection.syncing i{background:#b88947;box-shadow:0 0 0 3px #b8894722}
+.match-settings-status .match-code{font-weight:700;letter-spacing:.08em;margin-left:auto}
+.match-connection{display:inline-flex;align-items:center;gap:5px}
+.match-connection i{display:block;width:8px;height:8px;flex:none;border-radius:43% 56% 48% 51%;background:#567149;border:1px solid #4d603c}
+.match-connection.offline i{background:#9f4936;border-color:#7e3225}
+.match-connection.syncing i{background:#b88947;border-color:#956e31}
+.match-settings-actions{display:flex;flex-direction:column;gap:6px;margin-top:13px}
+.match-settings-actions button{
+  width:100%;min-height:42px;padding:9px 12px;border:1px solid #ad9674;border-radius:4px;
+  background:#f5ecd9;color:#46382b;text-align:left;font:600 15px/1.3 Lora,Georgia,serif;
+}
+.match-settings-actions button:hover:not(:disabled){background:#e7d5b7}
+.match-settings-actions #resign{color:#8a4232;border-color:#bb987e;background:#f2e0c9;margin-top:5px}
+.match-settings-actions #resign:hover:not(:disabled){background:#e7c8b1}
 .match-table{isolation:isolate}
 .board-first-game .board-wrap{width:100%;border-radius:3px;border:1px solid #bdb19b;z-index:1}
 .board-first-game .board-stage{
@@ -395,7 +392,7 @@ body:has(#matchRoot.is-board-focus){overflow:hidden}
   width:var(--tray-width);height:var(--tray-height);min-width:0;
   padding:0 clamp(3px,1.3cqw,10px);background:none;
 }
-.match-player.tray-top{top:var(--tray-top)}
+.match-player.tray-top{top:var(--tray-top);width:79%;padding-inline:2.3%}
 .match-player.tray-bottom{top:var(--tray-bottom)}
 .match-avatar{
   height:clamp(26px,6.5cqw,43px);width:clamp(25px,6.1cqw,40px);flex:none;
@@ -405,12 +402,12 @@ body:has(#matchRoot.is-board-focus){overflow:hidden}
 .match-avatar img{display:block;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 1px 1px #4b352d55)}
 .match-avatar:hover{background:#b3986a35}
 .match-identity{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
-.match-identity b{font-size:clamp(11px,2.65cqw,19px);line-height:1.12;font-weight:normal;white-space:nowrap;color:#4e392a;display:flex;align-items:center;gap:4px;min-width:0}
+.match-identity b{font:700 clamp(15px,3.6cqw,27px)/1 "Cormorant Garamond",Lora,Georgia,serif;white-space:nowrap;color:#67503b;display:flex;align-items:center;gap:4px;min-width:0}
 .match-name{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.match-identity small{font:clamp(9px,1.9cqw,13px)/1.2 Lora,Georgia,serif;color:#695644;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.match-identity small{font:clamp(10px,2.1cqw,14px)/1.2 Lora,Georgia,serif;color:#695644;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .match-turn-dot{display:inline-block;width:7px;height:7px;flex:none;border-radius:43% 56% 48% 51%;border:1px solid #997f59;background:transparent}
 .match-player.active .match-turn-dot{background:#352d27;border-color:#352d27;outline:1px solid #8b7760;outline-offset:2px}
-.match-player.active .match-identity b{font-weight:700;color:#352d27}
+.match-player.active .match-identity b{color:#352d27}
 .placement-pips{display:flex;align-items:center;gap:3px;flex:none}
 .placement-pips i{width:6px;height:6px;border-radius:50%;border:1px solid #977b57;background:transparent}
 .placement-pips .placed{background:#665442;border-color:#665442}
@@ -456,10 +453,11 @@ body:has(#matchRoot.is-board-focus){overflow:hidden}
 .ability-dialog p{font-size:14px;margin:0;color:var(--muted)}
 @media(max-width:690px){
   .game.board-first-game{width:min(100%, calc((100dvh - 24px)*.8));max-width:560px;padding:8px 0}
-  .match-tools,.match-meta{gap:3px}
-  .match-turn-number{min-width:17px}
-  .match-connection{min-width:10px}
   .match-player{gap:5px}
   .token-reserve:has(.power-slot:nth-child(4)){overflow-x:auto;max-width:56%;padding:5px}
 }
 @media(max-width:360px){.match-player{gap:3px}.match-turn-dot{width:6px;height:6px}.token-reserve{gap:6px}}
+
+/* Language is chosen before creating or joining a room. */
+.header-actions .language-switch{display:none}
+body:has(.lobby) .header-actions .language-switch{display:flex}
