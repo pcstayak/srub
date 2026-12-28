@@ -108,16 +108,42 @@ test('random 2–4 player matches with every new power terminate without illegal
  }
 });
 
-test('four-player victim with one possessed pawn skips the turn rather than being instantly eliminated',()=>{
+test('four-player victim skips until the planter takes their one turn, not the next opponent',()=>{
  let s=make(['witch','domovoy','leshy','giant']);
  s=applyMove(s,0,0,legalMoves(s,0,0)[0]);
- // Directly grant the same effect as an immediately eaten mushroom on player 1.
  plantMushroom(s,0,s.positions[1][0],'amanita');
- assert.equal(s.pawnEffects[0].controller,2);
+ assert.equal(s.pawnEffects[0].controller,0);
  s=build(s);s=commitTurn(s,0);assert.equal(s.turn,2);assert.deepEqual(s.skipped,[1]);assert(!s.eliminated.includes(1));
- const ref=controlledPawns(s,2).find(p=>p.seat===1);assert(ref);
- s=applyMove(s,2,ref.actionFigure,legalMoves(s,2,ref.actionFigure)[0]);s=build(s);s=commitTurn(s,2);
- assert.equal(s.pawnEffects.filter(e=>e.kind==='possession').length,0);assert.equal(s.turn,3);
+ assert(!controlledPawns(s,2).some(p=>p.seat===1));
+ for(const seat of [2,3]){
+   s=applyMove(s,seat,0,legalMoves(s,seat,0)[0]);s=build(s);s=commitTurn(s,seat);
+ }
+ assert.equal(s.turn,0);
+ const ref=controlledPawns(s,0).find(p=>p.seat===1);assert(ref);
+ s=applyMove(s,0,ref.actionFigure,legalMoves(s,0,ref.actionFigure)[0]);s=build(s);s=commitTurn(s,0);
+ assert.equal(s.pawnEffects.filter(e=>e.kind==='possession').length,0);assert.equal(s.turn,1);
+ assert(controlledPawns(s,1).some(p=>p.seat===1));
+});
+
+test('three-player mushroom grants exclusive control to its planter, including the shared pawn',()=>{
+ let s=make(['domovoy','leshy','witch']);
+ plantMushroom(s,2,'0,0','amanita');
+ consumeMushroom(s,{seat:0,figure:0},'0,0',0);
+ assert.equal(s.pawnEffects[0].controller,2);
+ assert(!controlledPawns(s,1).some(p=>p.seat===0));assert(controlledPawns(s,2).some(p=>p.seat===0));
+ plantMushroom(s,2,s.positions[3][0],'amanita');
+ assert.equal(s.pawnEffects.find(e=>e.seat===3).controller,2);
+ assert(!controlledPawns(s,0).some(p=>p.seat===3));assert(controlledPawns(s,2).some(p=>p.seat===3));
+});
+
+test('multiplayer self-planted mushrooms do not transfer control to another player, and eliminated planters cannot possess',()=>{
+ let s=make(['witch','domovoy','leshy','giant']);
+ plantMushroom(s,0,s.positions[0][0],'amanita');
+ assert(controlledPawns(s,0).some(p=>p.seat===0));assert.equal(s.pawnEffects[0].controller,0);
+ plantMushroom(s,0,'0,0','amanita');
+ s=applyResignation(s,0);
+ consumeMushroom(s,{seat:2,figure:0},'0,0',2);
+ assert.equal(s.effects.length,0);assert.equal(s.pawnEffects.length,0);assert(controlledPawns(s,2).some(p=>p.seat===2));
 });
 
 test('out-of-turn elimination is preserved across draft reversal, without resurrecting a pawn',()=>{
@@ -131,4 +157,23 @@ test('out-of-turn elimination is preserved across draft reversal, without resurr
  f=roomAction(f,0,'move',{figure:0,move:legalMoves(f.game,0,0)[0]},3003);
  f=roomAction(f,2,'resign',{},3004);assert.equal(f.game.eliminated[0],2);
  f=roomAction(f,0,'undo',{},3005);assert.equal(f.game.positions[0][0],before);assert.deepEqual(f.game.positions[2],[]);assert(f.game.eliminated.includes(2));
+});
+
+test('shared charcoal can enter a completed house but cannot win by height, only own dolls can',()=>{
+ let s=make(['domovoy','leshy','giant']);
+ const from=s.positions[3][0],goal=legalMoves(s,0,2)[0];
+ s.board[from].height=2;s.board[goal].height=3;
+ assert(legalMoves(s,0,2).includes(goal));
+ s=applyMove(s,0,2,goal);
+ assert.equal(s.pendingWinner,undefined);assert.equal(s.phase,'build');assert.equal(s.positions[3][0],goal);
+ s=build(s);s=commitTurn(s,0);assert.notEqual(s.status,'ended');
+});
+test('a temporarily possessed opponent doll cannot win by climbing into a house',()=>{
+ let s=make(['witch','leshy','giant','wolf']);
+ const from=s.positions[1][0];
+ plantMushroom(s,0,from,'amanita');
+ const pawn=controlledPawns(s,0).find(p=>p.seat===1),goal=legalMoves(s,0,pawn.actionFigure)[0];
+ s.board[from].height=2;s.board[goal].height=3;
+ s=applyMove(s,0,pawn.actionFigure,goal);
+ assert.equal(s.pendingWinner,undefined);assert.equal(s.phase,'build');
 });

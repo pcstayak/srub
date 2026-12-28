@@ -44,8 +44,9 @@ function movesRaw(state,seat,figure){
   return modifyMoveOptions({state,seat,figure,from,moves});
 }
 export function isWinningMove(state,seat,figure,dest){
-  const from=pawnRef(state,seat,figure)?.id;
-  return Boolean(from&&state.board[from].height===2&&state.board[dest]?.height===3&&movesRaw(state,seat,figure).includes(dest));
+  const pawn=pawnRef(state,seat,figure),from=pawn?.id;
+  // A patron wins by elevating its own doll, never the shared or a borrowed doll.
+  return Boolean(pawn?.seat===seat&&from&&state.board[from].height===2&&state.board[dest]?.height===3&&movesRaw(state,seat,figure).includes(dest));
 }
 export function legalMoves(state,seat=state.turn,figure=0){
   if(state.status!=='playing'||state.phase!=='move'||state.turn!==seat||state.pendingMove&&state.pendingMove.figure!==figure)return [];

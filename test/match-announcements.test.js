@@ -1,11 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {announcementEvents,announcementSnapshot} from '../public/ui/match-announcements.js';
+import {translate} from '../public/i18n.js';
+import {announcementEvents,announcementSnapshot,placementAnnouncement} from '../public/ui/match-announcements.js';
 const game=(turn=0,n=1,placementCount=4,status='playing')=>({id:'0:1',phase:'game',status,turn,turnNumber:n,placementCount});
 test('only real transitions announce; selection and repeated poll do not',()=>{
  const a=game();assert.deepEqual(announcementEvents(a,{...a}),[]);
  assert.deepEqual(announcementEvents(a,game(1,2)),[{kind:'turn',seat:1}]);
- assert.deepEqual(announcementEvents(null,game(0,1,0,'placing')),[{kind:'start'},{kind:'turn',seat:0}]);
+ assert.deepEqual(announcementEvents(null,game(0,1,0,'placing')),[{kind:'start'},{kind:'placement',seat:0,shared:false}]);
  assert.deepEqual(announcementEvents(null,a),[{kind:'turn',seat:0}]);
  assert.deepEqual(announcementEvents(a,{...a,phase:'results',winner:0}),[{kind:'result',seat:0}]);
 });
@@ -14,4 +15,19 @@ test('a replayed result and non-game screens do not replay a banner',()=>{
  assert.deepEqual(announcementEvents(s,s),[]);
  assert.deepEqual(announcementEvents(s,null),[]);
  assert.equal(announcementSnapshot({phase:'game',matchNumber:2,game:{turn:0}},5).id,'5:2');
+});
+
+test('setup announces the active player and a separate placement instruction, including the shared pawn',()=>{
+ const a={...game(0,1,0,'placing'),playerCount:3};
+ const b={...a,turn:1,placementCount:1};
+ const events=announcementEvents(a,b);
+ assert.deepEqual(events,[{kind:'placement',seat:1,shared:false}]);
+ const en=s=>translate('en',s);
+ assert.deepEqual(placementAnnouncement(events[0],'Kai',true,en),{title:'Kai',subtitle:'Place your pawn'});
+ assert.deepEqual(placementAnnouncement(events[0],'Kai',false,en),{title:'Kai',subtitle:'Placing a pawn'});
+ const shared=announcementEvents(b,{...a,placementCount:3})[0];
+ assert.deepEqual(shared,{kind:'placement',seat:0,shared:true});
+ assert.deepEqual(placementAnnouncement(shared,'Stan',true,en),{title:'Stan',subtitle:'Place the charcoal pawn'});
+ assert.deepEqual(placementAnnouncement(shared,'Stan',false,s=>translate('ru',s)),{title:'Stan',subtitle:'Ставит угольного духа'});
+ assert.deepEqual(announcementEvents({...a,placementCount:3},game()),[{kind:'turn',seat:0}]);
 });

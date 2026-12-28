@@ -1,12 +1,12 @@
 // Presentation and association only. Reassign a power by changing powerId.
 import {STARTER_IDS} from './progression.js';
 export const CREATURES = Object.freeze({
-  domovoy:{name:'Домовые',symbol:'⌂',color:'amber',title:'Духи дома',detail:'Хранители старого хутора.',powerId:'obereg'},
-  wolf:{name:'Волколаки',symbol:'◈',color:'charcoal',title:'Оборотни',detail:'Быстрые путники среди деревьев.',powerId:'wolfStride'},
-  giant:{name:'Волаты',symbol:'⚒',color:'redwood',title:'Исполины',detail:'Сильные мастера срубов.',powerId:'giantCraft'},
-  healer:{name:'Знахарки',symbol:'✿',color:'honey',title:'Травницы',detail:'Знают тайны лесных грибов.',powerId:'boletus'},
-  witch:{name:'Ведьмы',symbol:'☾',color:'redwood',title:'Чародейки',detail:'Наводят морок на путников.',powerId:'amanita'},
-  leshy:{name:'Лешие',symbol:'♣',color:'teal',title:'Духи леса',detail:'Хозяева леса, подступившего к покинутому хутору.',powerId:'burelom'},
+  domovoy:{name:'Домовой',symbol:'⌂',color:'amber',title:'Дух дома',detail:'Хранитель старого хутора.',powerId:'obereg'},
+  wolf:{name:'Волколак',symbol:'◈',color:'charcoal',title:'Оборотень',detail:'Быстрый путник среди деревьев.',powerId:'wolfStride'},
+  giant:{name:'Волат',symbol:'⚒',color:'redwood',title:'Исполин',detail:'Сильный мастер срубов.',powerId:'giantCraft'},
+  healer:{name:'Знахарка',symbol:'✿',color:'honey',title:'Травница',detail:'Знает тайны лесных грибов.',powerId:'boletus'},
+  witch:{name:'Ведьма',symbol:'☾',color:'redwood',title:'Чародейка',detail:'Наводит морок на путников.',powerId:'amanita'},
+  leshy:{name:'Леший',symbol:'♣',color:'teal',title:'Дух леса',detail:'Хозяин леса, подступившего к покинутому хутору.',powerId:'burelom'},
 });
 export const STARTER_CREATURES=STARTER_IDS;
 export function otherStarter(id){return STARTER_CREATURES.find(key=>key!==id);}

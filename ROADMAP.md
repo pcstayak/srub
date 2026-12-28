@@ -1,11 +1,17 @@
 # Srub / Сруб — project roadmap
 
-## Current baseline (v0.6.25)
+## Current baseline (v0.7.0)
 - [x] Four additional modular powers and illustrated character cards/avatars.
 - [x] 2–4 player rooms, variable pawn distribution and shared charcoal pawn.
-- [x] Live draft actions, stepwise undo and explicit commit.
+- [x] Live draft actions, stepwise undo and explicit commit, with controls beside the acting pawn.
+- [x] Placement-specific two-line announcements and planter-only fly agaric control in multiplayer.
 - [x] Per-pawn status, instant hover/touch hold, compact opponent plaques, center announcements.
-- [ ] Playtest balance of all six factions, particularly possession and neutral-pawn interactions.
+- [x] Persistent nickname profiles; crown/root water earned by winning and prerequisite-gated unlocks.
+- [x] Organic vertical trunk, expanding crown/root paths; locked node name only, unlocked bestiary hover.
+- [x] Shared or possessed doll cannot win by height; singular patron names.
+- [ ] Playtest balance of all six patrons, particularly possession and neutral-pawn interactions.
+- [ ] Evaluate progression pace (1 win per node initially), add deeper antagonistic branches and unlock requirements.
+- [ ] Achievements and lifetime statistics beyond the water economy; optional account recovery/auth if private nickname-only play expands.
 
 ## Historical milestones (v0.6.5)
 - [x] 19 hexes, free alternating placement, random first player, direct move/build, immediate height victory, ruined-house blockers.

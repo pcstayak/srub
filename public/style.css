@@ -491,6 +491,8 @@ body:has(.lobby) .header-actions .language-switch{display:flex}
   font:700 clamp(26px,5vw,47px)/1.05 "Cormorant Garamond",Lora,Georgia,serif;
   animation:announcement-enter .15s ease-out both;
 }
+.announcement-player{overflow-wrap:anywhere}
+.announcement-instruction{margin-top:6px;font:600 clamp(15px,2.8vw,22px)/1.25 Lora,Georgia,serif}
 .announcement-result{color:#503923;border-color:#9b6739}
 @keyframes announcement-enter{from{opacity:0;transform:translate(-50%,-46%)}to{opacity:1;transform:translate(-50%,-50%)}}
 @media(prefers-reduced-motion:reduce){.match-announcement{animation:none}}
@@ -526,16 +528,27 @@ body:has(.lobby) .header-actions .language-switch{display:flex}
 .opponent-tablet.active,.match-player.active .match-avatar{outline:3px solid #2e2923;outline-offset:2px}
 .opponent-tablet.eliminated{opacity:.48;filter:grayscale(1)}
 .match-player.tray-bottom{width:79%;padding-inline:2.3%}
-.turn-controls{display:flex;align-items:center;gap:3px;flex-shrink:0}
-.turn-control{width:clamp(23px,5cqw,36px);height:clamp(23px,5cqw,36px);display:grid;place-items:center;padding:0;background:#d9bc90;border:2px solid #544433;border-radius:50%;font:700 1.2rem var(--display);color:#241e18;box-shadow:1px 2px 0 #6e5943}
-.turn-control:disabled{opacity:.35;filter:grayscale(.6);box-shadow:none}
+/* In-board controls share the active pawn's anchor, but are siblings of
+   the hex button: never nest interactive buttons or clip their hit areas. */
+.pawn-turn-controls{position:absolute;z-index:20;transform:translate(-50%,-50%);width:18%;height:22.45%;pointer-events:none;--pawn-line:57%}
+.pawn-turn-controls[data-height="1"]{--pawn-line:51%}
+.pawn-turn-controls[data-height="2"]{--pawn-line:40%}
+.pawn-turn-controls[data-height="3"]{--pawn-line:60%}
+.pawn-control-back,.pawn-control-next{position:absolute;top:var(--pawn-line);transform:translate(-50%,-50%);pointer-events:none}
+.pawn-control-back{left:19%}
+.pawn-control-next{left:81%}
+.pawn-turn-controls[data-height="3"] .pawn-control-back{left:20%;top:39%}
+.pawn-turn-controls[data-height="3"] .pawn-control-next{left:20%;top:75%}
+.turn-control{width:clamp(24px,4.8cqw,35px);height:clamp(24px,4.8cqw,35px);display:grid;place-items:center;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 1px 1px #36291d66)}
+.turn-control:focus-visible{outline:2px solid #453326;outline-offset:1px;border-radius:50%}
+.turn-control:hover:not(:disabled){filter:drop-shadow(0 2px 1px #36291d90);transform:scale(1.08)}
+.turn-control:disabled{opacity:.35;filter:grayscale(.6);box-shadow:none;pointer-events:none}
 .turn-control img{width:100%;height:100%;object-fit:contain}
 .opponent-tablet.material-0{background:#cdad83;border-color:#75513a}
 .opponent-tablet.material-1{background:#aeb29a;border-color:#666c58}
 .opponent-tablet.material-2{background:#c88e76;border-color:#79432d}
 .opponent-tablet.material-3{background:#b6a393;border-color:#5c5044}
 .effect-emblem.mushroom{position:absolute;width:29%;height:36%;object-fit:contain;left:11%;bottom:17%;z-index:6;pointer-events:none}
-.turn-control{background:transparent;border:0;box-shadow:none;padding:0}
 .arsenal{grid-template-columns:repeat(3,minmax(0,1fr))}
 #capacity{padding:9px 12px;background:#f5e8ce;border:1px solid #b9a17e;color:var(--ink);border-radius:4px;font:inherit}
 /* Four distinct illustrated materials; no repeated birch tray at the top. */
@@ -552,7 +565,7 @@ body:has(.lobby) .header-actions .language-switch{display:flex}
 .opponent-tablet.active .match-avatar{outline:3px solid #2e2923;outline-offset:2px}
 .opponent-tablet.active .match-identity b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
 .match-player.eliminated{filter:grayscale(.75);opacity:.65}
-@media(max-width:500px){.opponent-tablet{padding-right:2%;padding-left:1%;gap:3px}.opponent-tablet .match-identity small{font-size:9px}.opponent-tablet .match-identity b{font-size:11px}.match-player.tray-bottom{width:89%;padding-inline:2%;gap:3px}.tablet-pawns{gap:2px}.token-reserve{gap:3px;padding:2px}.match-player .match-avatar{width:clamp(24px,6cqw,35px);height:clamp(24px,6cqw,35px)}.turn-controls{gap:1px}.turn-control{width:clamp(21px,5.6cqw,30px);height:clamp(21px,5.6cqw,30px)}}
+@media(max-width:500px){.opponent-tablet{padding-right:2%;padding-left:1%;gap:3px}.opponent-tablet .match-identity small{font-size:9px}.opponent-tablet .match-identity b{font-size:11px}.match-player.tray-bottom{width:89%;padding-inline:2%;gap:3px}.tablet-pawns{gap:2px}.token-reserve{gap:3px;padding:2px}.match-player .match-avatar{width:clamp(24px,6cqw,35px);height:clamp(24px,6cqw,35px)}}
 .opponent-tablet{height:76%;padding-right:3%}
 .pawn-effect{width:clamp(12px,2.5cqw,18px);height:clamp(12px,2.5cqw,18px)}
 .tablet-pawn .pawn-effects{bottom:-3px;right:-4px}
@@ -560,3 +573,43 @@ body:has(.lobby) .header-actions .language-switch{display:flex}
 .passive-power{display:grid;place-items:center;width:clamp(26px,6cqw,42px);height:clamp(26px,6cqw,42px);border:0;background:none;padding:2px;cursor:help}
 .passive-power img{width:100%;height:100%;object-fit:contain}
 [data-hover-card]{-webkit-touch-callout:none;user-select:none}
+
+/* Progression: ink/wood branches on a single warm vellum tablet. Unlike
+   the match clearing, this scene has no built-in tree or hex-grid art. */
+.tree-panel{max-width:780px;background:#e9d8b9;border:1px solid #9b8465;box-shadow:0 3px 11px #48382b15;padding:clamp(13px,3vw,25px)}
+.tree-panel h2,.tree-region h3{font-family:"Cormorant Garamond",Lora,Georgia,serif}
+.tree-viewport{background:radial-gradient(ellipse at 48% 13%,#e2be8860,transparent 45%),radial-gradient(ellipse at 51% 87%,#9d896c47,transparent 48%),linear-gradient(115deg,#f5ead4,#e5d2ae 50%,#f0e2c7);border:1px solid #b19a76;border-radius:22px 8px 21px 12px;box-shadow:inset 0 1px 9px #6d513222;overflow:auto}
+.tree-graph{overflow:hidden}
+.tree-region.crown{top:13px;color:#745231}.tree-region.roots{bottom:13px;color:#534b40}
+.tree-region h3{font-size:clamp(26px,4vw,36px);line-height:1.1}
+.tree-stroke{stroke:#514237;filter:drop-shadow(0 1px 0 #8d725c)}
+.tree-stroke.trunk{stroke:#6e553f}.tree-stroke.crown{stroke:#88613e}.tree-stroke.roots{stroke:#665244}
+.tree-grain{fill:none;stroke:#c4a67d;stroke-linecap:round;opacity:.72}
+.tree-grain.roots{stroke:#9f8a70}
+.tree-edge.locked .tree-stroke{stroke:#9b8d76;opacity:.8;stroke-dasharray:none}
+.tree-edge.locked .tree-grain{stroke:#dac7a8}
+.tree-node .tree-medallion{position:relative;width:76px;height:76px;border:2px solid #634b37;box-shadow:1px 3px 1px #5c473855;background:#b99a73}
+.tree-node .tree-medallion img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.tree-node.unlocked .tree-medallion::after,.tree-node.unlockable .tree-medallion::after{position:absolute;content:"";inset:-6px;background:#483729;mask:url('/assets/charcoal-ring.webp') center/100% 100% no-repeat;pointer-events:none}
+.tree-node b{font-family:"Cormorant Garamond",Lora,Georgia,serif;font-size:20px;font-weight:700;line-height:1.04;background:#eddec2ed;color:#423021;border-radius:4px;padding:1px 5px}
+.tree-node.locked .tree-medallion{filter:grayscale(1);opacity:.48;border:1px solid #756f62;box-shadow:none}
+.tree-node.unlockable .tree-medallion{opacity:.85}
+.tree-lock{display:flex;align-items:center;justify-content:center;gap:4px;min-height:16px;font:700 13px Lora,serif;color:#746858}
+.tree-node.locked:focus-visible,.tree-node.unlocked:focus-visible{outline:2px solid #574736;outline-offset:3px}
+.water-balances{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:7px 12px;margin:9px 0}
+.water-balance{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;background:#f2e6cc;border:1px solid #a38c6b;border-radius:11px 3px 10px 4px;box-shadow:0 1px 1px #61452a22;font:600 12px/1.15 Lora,Georgia,serif;color:#554534;white-space:nowrap}
+.water-balance b{font:700 22px/1 "Cormorant Garamond",Georgia,serif;min-width:15px;text-align:right;color:#392c21}
+.water-drop{display:inline-block;width:14px;height:14px;flex:none;border:1.5px solid #534c3b;border-radius:76% 20% 72% 52%;transform:rotate(-45deg);background:radial-gradient(circle at 36% 30%,#e3dec0 0 13%,#95a78c 15% 43%,#697f69 74%);box-shadow:inset 1px 1px 0 #e8e0bc88}
+.death .water-drop,.water-drop.death{background:radial-gradient(circle at 36% 30%,#b7c1c1 0 13%,#7c9296 15% 43%,#455c64 74%)}
+.tree-lock .water-drop{height:10px;width:10px}
+.locked-character{text-align:center;padding-bottom:22px}.locked-character .character-heading{text-align:left}
+.locked-portrait{display:block;width:124px;height:124px;object-fit:cover;border-radius:50%;filter:grayscale(1);opacity:.65;border:2px solid #83755e;margin:20px auto 12px}
+.unlock-cost{display:flex;align-items:center;justify-content:center;gap:9px;margin:15px 0}
+.locked-character>button{max-width:calc(100% - 24px);margin:10px auto}
+.result-reward{margin:16px 0;text-align:center}
+.nickname-note{margin-top:5px;font-size:12px}
+/* Seat-owned painted wooden collars are used only for duplicated patrons. */
+.seat-marker{position:absolute;z-index:5;pointer-events:none;width:48%;height:9%;min-height:4px;left:26%;bottom:0;border:1px solid #4c3c2c;border-radius:45% 42% 40% 39%;background:#ceab70;box-shadow:0 1px 0 #392d2344}
+.seat-marker.seat-1{background:#829784}.seat-marker.seat-2{background:#a95f47}.seat-marker.seat-3{background:#7f93a4}
+.match-avatar{position:relative}.match-avatar>.seat-marker{bottom:2px;width:45%;left:27%;height:11%}
+@media(max-width:420px){.tree-panel{padding:10px}.tree-node b{font-size:18px}.water-balances{gap:5px}.water-balance{font-size:11px;padding:5px 7px}}

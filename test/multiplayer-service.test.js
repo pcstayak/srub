@@ -12,7 +12,7 @@ test('four authenticated clients share live draft and per-action undo; a fifth c
  }
  assert.equal((await gameService({op:'join',code,name:'Extra'})).status,409);
  const action=async(op,seat,extra={})=>{const r=await gameService({op,code,auth:auth[seat],revision:h.revision,...extra});assert.equal(r.status,200,JSON.stringify(r.body));return h=r.body;};
- for(const [seat,god] of ['wolf','giant','witch','healer'].entries())await action('select',seat,{god});
+ for(const [seat,god] of ['domovoy','leshy','domovoy','leshy'].entries())await action('select',seat,{god});
  for(let seat=0;seat<4;seat++)await action('ready',seat,{value:true});
  await new Promise(r=>setTimeout(r,Math.max(0,h.room.countdownEndsAt-Date.now())+20));
  h=await action('state',0);assert.equal(h.state.status,'placing');

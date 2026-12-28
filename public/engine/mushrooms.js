@@ -1,8 +1,8 @@
 import {occupiedBy} from './board.js';
-import {neutralSeat,nextActiveSeat} from './pawns.js';
+import {neutralSeat,nextActiveSeat,activeSeats} from './pawns.js';
 export const MUSHROOMS={
   boletus:{kind:'immunity',label:'Защита боровика',description:'Игнорирует ограничения клеток до конца следующего хода владельца.'},
-  amanita:{kind:'possession',label:'Морок мухомора',description:'Этим духом управляет другой игрок в течение одного хода.'},
+  amanita:{kind:'possession',label:'Морок мухомора',description:'Указанный игрок управляет этим духом до конца своего следующего хода.'},
 };
 export function plantMushroom(state,seat,target,kind){
   state.effects.push({kind,owner:seat,target,label:kind==='boletus'?'Боровик':'Мухомор',expiresAtTurn:null});
@@ -13,7 +13,12 @@ export function consumeMushroom(state,pawn,target,actor){
   if(mushroom.kind==='amanita'&&(state.pawnEffects??[]).some(e=>e.kind==='immunity'&&e.seat===pawn.seat&&e.figure===pawn.figure))return;
   state.effects=state.effects.filter(e=>e!==mushroom);
   const owner=pawn.seat===neutralSeat(state)?actor:pawn.seat;
-  const def=MUSHROOMS[mushroom.kind],controller=def.kind==='possession'?nextActiveSeat(state,owner):null;
+  const def=MUSHROOMS[mushroom.kind];
+  // In a duel the opposite player controls the eater, including self-planted
+  // mushrooms. In multiplayer this right belongs exclusively to the planter.
+  const controller=def.kind==='possession'?(state.players.length===2?nextActiveSeat(state,owner):mushroom.owner):null;
+  // An eliminated planter cannot control anything; the mushroom is still eaten.
+  if(def.kind==='possession'&&!activeSeats(state).includes(controller))return;
   state.pawnEffects=(state.pawnEffects??[]).filter(e=>!(e.seat===pawn.seat&&e.figure===pawn.figure&&e.kind===def.kind));
   state.pawnEffects.push({...def,seat:pawn.seat,figure:pawn.figure,controller,expiresOnSeat:owner,createdTurn:state.turnNumber});
 }

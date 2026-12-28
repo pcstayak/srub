@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {CHARACTER_GRAPH,STARTER_IDS} from '../public/creatures/progression.js';
+import {CHARACTER_GRAPH,STARTER_IDS,ALL_CHARACTER_IDS,initialProgress} from '../public/creatures/progression.js';
 import {STARTER_CREATURES,CREATURES} from '../public/creatures/catalog.js';
 import {layoutCharacterTree,TREE_NODE} from '../public/ui/tree-layout.js';
 import {renderCharacterTree} from '../public/ui/character-tree.js';
@@ -8,10 +8,11 @@ import {createLobby} from '../public/room-flow.js';
 
 test('current tree has six playable characters and real crown/root dependencies',()=>{
  const layout=layoutCharacterTree(CHARACTER_GRAPH);
- assert.deepEqual(STARTER_IDS,['domovoy','leshy','wolf','giant','healer','witch']);
+ assert.deepEqual(STARTER_IDS,['domovoy','leshy']);
  assert.deepEqual(STARTER_CREATURES,STARTER_IDS);
- assert.deepEqual(createLobby('A').players[0].unlocked,STARTER_IDS);
- assert.deepEqual(new Set(layout.nodes.map(n=>n.id)),new Set(STARTER_IDS));
+ assert.deepEqual(createLobby('A').players[0].unlocked,ALL_CHARACTER_IDS);
+ assert.deepEqual(createLobby('A',0,{profile:{id:'a',...initialProgress()}}).players[0].unlocked,STARTER_IDS);
+ assert.deepEqual(new Set(layout.nodes.map(n=>n.id)),new Set(ALL_CHARACTER_IDS));
  assert(layout.nodes.every(n=>Object.hasOwn(CREATURES,n.id)));
  assert.equal(layout.edges.length,4);
  assert(layout.nodes.some(p=>p.region==='crown'&&p.y<layout.centerY));
@@ -21,6 +22,9 @@ test('current tree has six playable characters and real crown/root dependencies'
  assert.equal((ru.match(/data-card=/g)||[]).length,6);
  assert.match(ru,/Домовой/);assert.match(ru,/Леший/);assert.match(en,/Crown/);assert.match(en,/Roots/);
  assert.match(en,/Unlocked/);
+ assert.match(en,/Locked/);
+ assert.doesNotMatch(en,/Wolf stride|Giant craft|Porcini|Fly agaric/);
+ const trunk=layout.nodes.filter(n=>n.region==='trunk');assert.equal(trunk[0].x,trunk[1].x);assert(trunk[0].y<trunk[1].y);
  assert.match(renderCharacterTree(['domovoy'],'en'),/Locked/);
 });
 

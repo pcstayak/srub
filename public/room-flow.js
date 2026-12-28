@@ -1,17 +1,24 @@
 // Room lifecycle is separate from the board engine. Serializable, server authoritative,
 // and shared with the local practice mode. Progression can supply individual arsenals later.
-import {STARTER_CREATURES,CREATURES} from './creatures/catalog.js';
+import {CREATURES} from './creatures/catalog.js';
+import {ALL_CHARACTER_IDS} from './creatures/progression.js';
 import {newGame,applyPlacement,applyMove,applyBuild,applyResignation,commitTurn,finishMove} from './rules.js';
 export const COUNTDOWN_MS=3000;
-const player=name=>({name,god:null,unlocked:[...STARTER_CREATURES],ready:false,rematch:false});
-const counters=()=>({moves:0,builds:0,powers:0});
-export function createLobby(name,startSeat=0,{manualCommit=true,capacity=2}={}){
-  capacity=Math.max(2,Math.min(4,Number(capacity)||2));
-  return {manualCommit,capacity,phase:'lobby',players:[player(name)],game:null,matchNumber:1,nextStartSeat:startSeat,countdownEndsAt:null,score:Array(capacity).fill(0),stats:Array.from({length:capacity},counters),result:null,closedBy:null};
+const player=(name,profile)=>({name,god:null,unlocked:[...(profile?.unlocked??ALL_CHARACTER_IDS)],...(profile?{profileId:profile.id,water:{...profile.water}}:{}),ready:false,rematch:false});
+export function applyProfile(flow,seat,profile){
+  const p=flow.players[seat];
+  if(p?.profileId===profile.id){p.unlocked=[...profile.unlocked];p.water={...profile.water};}
+  return flow;
 }
-export function joinLobby(flow,name){
+const counters=()=>({moves:0,builds:0,powers:0});
+export function createLobby(name,startSeat=0,{manualCommit=true,capacity=2,profile=null}={}){
+  capacity=Math.max(2,Math.min(4,Number(capacity)||2));
+  return {manualCommit,capacity,progression:Boolean(profile),phase:'lobby',players:[player(name,profile)],game:null,matchNumber:1,nextStartSeat:startSeat,countdownEndsAt:null,score:Array(capacity).fill(0),stats:Array.from({length:capacity},counters),result:null,closedBy:null};
+}
+export function joinLobby(flow,name,profile=null){
   if(flow.phase!=='lobby'||flow.players.length>=(flow.capacity??2))throw Error('В комнате уже два игрока или она закрыта.');
-  return {...flow,players:[...flow.players,player(name)]};
+  if(profile&&flow.players.some(p=>p.profileId===profile.id))throw Error('Этот никнейм уже в комнате.');
+  return {...flow,players:[...flow.players,player(name,profile)]};
 }
 // Resolve the shared timestamp without a background timer or extra datastore write.
 // Every client sees the same starting board. The first action persists the promoted phase.
@@ -33,7 +40,7 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
     if(data.god===null){p.god=null;return next;}
     if(!p.unlocked.includes(data.god)||!Object.hasOwn(CREATURES,data.god))throw Error('Этот персонаж недоступен.');
     // Keep pieces visually distinct while the roster has only two starter characters.
-    if(next.players.some((other,i)=>i!==seat&&other.god===data.god))throw Error('Персонаж уже выбран соперником.');
+    if((!next.progression||capacity===2)&&next.players.some((other,i)=>i!==seat&&other.god===data.god))throw Error('Персонаж уже выбран соперником.');
     p.god=data.god;return next;
   }
   if(op==='ready'){
