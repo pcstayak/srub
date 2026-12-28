@@ -2,8 +2,8 @@ import {addEffect,isBlockedByEffect} from '../engine/status-effects.js';
 import {occupiedBy} from '../engine/board.js';
 export const water={
  id:'water',name:'Водоворот',icon:'≈',maxUses:2,
- description:'За партию разместите два непреходящих водоёма на свободной соседней земле. Ваши духи могут входить в них и переходить из одного водоёма в другой вместо обычного перехода. Другие духи не могут входить, а строительство запрещено всем. Боровик снимает ограничения, но не даёт право на водный переход.',
- instructions:'Выберите свободную соседнюю клетку земли. После размещения двух водоёмов переходите между ними как обычным ходом.',
+ description:'За партию разместите два непреходящих водоёма на свободной соседней земле. Если размещены оба водоёма, вход вашего духа в один немедленно переносит его в другой за один переход. Если выход недоступен, вход тоже закрыт. Другие духи не могут входить, а строительство запрещено всем. Боровик снимает ограничения, но не даёт право на водный переход.',
+ instructions:'Выберите свободную соседнюю клетку земли. После размещения двух водоёмов войдите в один, чтобы сразу оказаться в другом.',
  actionLabel:'Создать водоём',lastAction:'создал(а) водоём',
  actions({state,seat,normalBuilds}){
    if(state.effects.filter(e=>e.kind==='water'&&e.owner===seat).length>=2)return [];
@@ -13,12 +13,14 @@ export const water={
    addEffect(state,seat,action.target,{kind:'water',label:'Водоём',durationTurns:null,restrict:{move:'opponent',build:'all'}});
  }
 };
-// A portal is a single normal action, only from one owned pool to the other.
-// Check standard occupancy, height, and active tile restrictions at arrival.
-export function waterDestinations(state,seat,from,pawn){
+// Resolve one arrival, not an extra move. Only a pair belonging to the
+// moving pawn's controller opens a passage. Never recursively re-enter the
+// exit pool, and never enter a paired pool whose exit is unavailable.
+export function waterArrival(state,seat,from,entry,pawn){
  const pools=state.effects.filter(e=>e.kind==='water'&&e.owner===seat);
- if(pools.length!==2||!pools.some(e=>e.target===from))return [];
- return pools.filter(e=>e.target!==from).map(e=>e.target).filter(to=>{
-   const tile=state.board[to];return tile&&!tile.roof&&!occupiedBy(state,to)&&tile.height<=state.board[from].height+1&&!isBlockedByEffect(state,seat,to,'move',pawn);
- });
+ if(pools.length!==2||!pools.some(e=>e.target===entry))return entry;
+ const exit=pools.find(e=>e.target!==entry)?.target,tile=state.board[exit];
+ if(!tile||tile.roof||occupiedBy(state,exit)||tile.height>state.board[entry].height+1||
+    tile.height>state.board[from].height+1||isBlockedByEffect(state,seat,exit,'move',pawn))return null;
+ return exit;
 }

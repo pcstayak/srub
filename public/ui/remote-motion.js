@@ -7,9 +7,9 @@ export function remotePawnMoves(before,after,viewerSeat){
   before.positions.forEach((pawns,seat)=>pawns.forEach((from,figure)=>{
     const to=after.positions[seat]?.[figure];
     if(!to||from===to)return;
-    const record=routes.find(r=>r&&(r.pawnSeat??r.seat)===seat&&(r.pawnFigure??r.figure)===figure&&r.path?.includes(from)&&r.path.includes(to));
+    const record=routes.find(r=>r&&(r.pawnSeat??r.seat)===seat&&(r.pawnFigure??r.figure)===figure&&(r.trail??r.path)?.includes(from)&&(r.trail??r.path).includes(to));
     let path=[from,to];
-    if(record){const a=record.path.indexOf(from),b=record.path.indexOf(to);path=record.path.slice(Math.min(a,b),Math.max(a,b)+1);if(a>b)path.reverse();}
+    if(record){const trail=record.trail??record.path,a=trail.indexOf(from),b=trail.indexOf(to);path=trail.slice(Math.min(a,b),Math.max(a,b)+1);if(a>b)path.reverse();}
     motions.push({seat,figure,from,to,path});
   }));
   return motions;

@@ -68,10 +68,9 @@ test('Vodyanoi places at most two permanent pools, then teleports as one move an
  // Place pools nonadjacent from two different caster pawns for a genuine shortcut.
  let p=make(['vodyanoi','leshy'],[['-2,0','2,0'],['0,-2','0,2']]);
  p=use(p,'-1,0','water',0);p=use(p,'1,0','water',1);
- p.positions[0][0]='-1,0';
- assert(legalMoves(p,0,0).includes('1,0'));
- p=applyMove(p,0,0,'1,0');assert.equal(p.phase,'build');assert(!canCommit(p));assert.equal(p.pendingMove.path.length,2);
- assert(!legalBuilds(p).some(a=>a.target==='1,0'));
+ assert(legalMoves(p,0,0).includes('-1,0'));assert(!legalMoves(p,0,0).includes('1,0'));
+ p=applyMove(p,0,0,'-1,0');assert.equal(p.positions[0][0],'1,0');assert.equal(p.pendingMove.move,'1,0');assert.equal(p.phase,'build');assert(!canCommit(p));assert.equal(p.pendingMove.path.length,2);assert.deepEqual(p.pendingMove.trail,['-2,0','-1,0','1,0']);
+ assert(!legalBuilds(p).some(a=>a.target==='1,0'));assert(legalBuilds(p).some(a=>a.target==='1,-1'));assert(!legalBuilds(p).some(a=>a.target==='-2,0'));
  p=applyBuild(p,0,legalBuilds(p)[0].target);p=commitTurn(p,0);
  assert.equal(p.effects.filter(e=>e.kind==='water').length,2);
  assert(isBlockedByEffect(p,1,'-1,0','move',{seat:1,figure:0}));
