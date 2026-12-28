@@ -1,9 +1,9 @@
-# Srub / Сруб — v0.8.0
+# Srub / Сруб — v0.8.1
 
 An original, small Russian/English 2–4 player strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The current rules, design decisions and outstanding plans are recorded in [DESIGN.md](DESIGN.md) and [ROADMAP.md](ROADMAP.md).
 
-## Current rules and interface (v0.8.0)
+## Current rules and interface (v0.8.1)
 
 - Four pawns on the original 19 hexes: two each in 1v1, one each plus a shared charcoal pawn for three players, one each for four players. The starting player places the charcoal pawn last; the current controller uses their own patron power. Only a player’s own doll may win by climbing from level 2 to level 3; the shared and possessed dolls must complete an ordinary turn.
 - Six singular patrons exist. Домовой / Оберег, Леший / Бурелом, Волколак / Волчий шаг (up to two movements with the same pawn without revisiting a tile), Волат / Исполинская сила (up to two builds with the same pawn on different tiles), Знахарка / Боровик, Ведьма / Мухомор. Online profiles begin with Домовой and Леший; permanent unlocks remain in the tree. For playtesting, all six are selectable by default; the host can turn off Developer mode → Allow all characters. Local practice has all six. The last two have two mushroom tokens each, expiring at the start of the planter’s next turn if unconsumed. Occupied tiles may consume them immediately.
@@ -13,7 +13,7 @@ The approved baseline uses a compact 19-hex board, alternating free placement, a
 - Host chooses capacity before creating a room; all participants join using the same code, pick from all patrons by default (or their own unlocked patrons if the host disables the override), and vote Ready. Duplicate patrons remain prohibited in duels; 3–4-player online rooms allow repeats with seat-colored collars. On results, all participants vote for rematch.
 - Bilingual UI. Room state and session score remain ephemeral. Nicknames resolve to persistent profiles in the private Supabase Postgres database, without registration. Crown victories grant 1 Living Water (Живая вода), root victories grant 1 Dead Water (Мёртвая вода). Unlocking a connected node costs 1 matching water. Domovoy earns life and Leshy death. Unlocked nodes reveal cards and become selectable; locked nodes show a name but no ability details. Practice sessions do not grant water.
 
-Production uses Supabase Postgres, with private room and profile tables accessible only by the Vercel API. Realtime sends small revision notifications rather than continuous polling. There is no registration: anyone who knows a nickname can use its profile. Use private, distinct nicknames. Legacy Blob profiles have not been migrated because the old store is quota-blocked; preserve it for later recovery.
+Production uses Supabase Postgres, with private room and profile tables accessible only by the Vercel API. Realtime sends small revision notifications rather than continuous polling. There is no registration: anyone who knows a nickname can use its profile. Use private, distinct nicknames. Supabase is the sole production persistence provider. Pre-Supabase playtesting profiles are retired; there is no data import.
 
 All reserve tokens are additional actions before movement, between movement and construction, or after construction before End Turn. Mandatory movement and building still apply. Token use is separately recorded and reversible. Observers see a short lift–slide–settle animation for remote doll moves and undos, with coalesced steps following the recorded route. Buildings appear immediately; the acting player sees changes directly.
 
@@ -113,12 +113,12 @@ Build an offline, standalone local-only demo: `node scripts/build-demo.mjs`. Ope
 1. Put this directory in a Git repository and push it to GitHub or another repository supported by Vercel. No terminal is required: create a private repository named `srub` at https://github.com/new without initializing a README, extract the project ZIP, and upload the extracted contents (including hidden `.gitignore`) via the repository’s upload page. Make sure `package.json`, `vercel.json`, `public/` and `api/` are directly at the repository root.
 2. In Vercel, import the repository as a new project. Select framework preset **Other** (the included vercel.json already defines the static build and API route). Keep the root directory at the project root.
 3. Connect a dedicated Supabase project to Vercel and enable production environment variables. The backend requires `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`) and `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`). For Realtime, provide `SUPABASE_PUBLISHABLE_KEY` (or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, or legacy anon-key variants). Never expose a server key to the browser.
-4. Apply `supabase/migrations/20261228_srub_storage.sql` to that project via the SQL Editor or migrations. For an existing Srub installation, leave the legacy Blob store attached until old profiles can be recovered. Deploy/redeploy after connecting Supabase.
+4. Apply `supabase/migrations/20261228_srub_storage.sql` to that project via the SQL Editor or migrations. Deploy/redeploy after connecting Supabase.
 5. Open the deployment URL on each device. Player 1 enters their nickname and creates a room; others join using its code. All choose a character and press Ready.
 
-The Vercel function reads/writes a private room row and persistent profile rows. Each conditional write compares a unique ETag in the same atomic SQL statement, ensuring that concurrent requests cannot overwrite a newer state. Room codes are public invitations, not seat credentials: each seat receives a separate secret for refresh recovery. Rooms expire after 24 hours without a write and are pruned when a new room is created; profiles do not expire. Room state and series score are still ephemeral. Existing Blob profiles remain intact but inaccessible until the old store quota resets.
+The Vercel function reads/writes a private room row and persistent profile rows. Each conditional write compares a unique ETag in the same atomic SQL statement, ensuring that concurrent requests cannot overwrite a newer state. Room codes are public invitations, not seat credentials: each seat receives a separate secret for refresh recovery. Rooms expire after 24 hours without a write and are pruned when a new room is created; profiles do not expire. Room state and series score are still ephemeral. No previous testing data is needed or imported.
 
-Sync uses a Realtime broadcast with only a revision and an unguessable per-room topic, then the existing authenticated API fetches authoritative state. While connected the client reconciles once a minute as a safety net, or at the exact countdown deadline. If the websocket disconnects, it retries with backoff and polls every four seconds until restored; failed HTTP reads back off as well. Hidden pages disconnect and reconcile on resume. Every gameplay action is still individually validated and persisted so refresh recovers mid-turn state. Monitor free-tier Realtime usage and Vercel functions; no Blob operations are used during normal gameplay.
+Sync uses a Realtime broadcast with only a revision and an unguessable per-room topic, then the existing authenticated API fetches authoritative state. While connected the client reconciles once a minute as a safety net, or at the exact countdown deadline. If the websocket disconnects, it retries with backoff and polls every four seconds until restored; failed HTTP reads back off as well. Hidden pages disconnect and reconcile on resume. Every gameplay action is still individually validated and persisted so refresh recovers mid-turn state. Monitor free-tier Realtime usage and Vercel functions; no other storage provider is required.
 
 References:
 - https://supabase.com/docs/guides/realtime/broadcast
@@ -185,7 +185,7 @@ A legal drop or click immediately draws the moving spirit at its destination whi
 - public/rules.js: pure game engine (shared between browser and server).
 - public/app.js, index.html, style.css: Russian/English interface.
 - lib/game-service.js: validation, seat authentication, room lifecycle.
-- lib/store.js: in-memory development adapter, server-only Supabase production adapter; legacy Blob factories for future profile recovery.
+- lib/store.js: in-memory development adapter, server-only Supabase production adapter.
 - api/game.js: Vercel Function.
 - server.mjs: local HTTP server.
 - test/: engine and service unit tests.

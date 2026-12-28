@@ -1,6 +1,6 @@
 # Srub / Сруб — project roadmap
 
-## Current baseline (v0.8.0)
+## Current baseline (v0.8.1)
 
 - Opponent plaques use the material closest to the patron’s wooden doll; reuse the existing four-material pool, with material-specific ink colors.
 
@@ -11,6 +11,7 @@
 - [x] Placement-specific two-line announcements and planter-only fly agaric control in multiplayer.
 - [x] Opponent-name turn banners, supported-device turn vibration, full multi-step movement range with one-tap paths and stepwise undo.
 - [x] Per-pawn status, instant hover/touch hold, compact opponent plaques, center announcements.
+- [x] Supabase-only production storage and Realtime synchronization; legacy testing progress retired.
 - [x] Persistent nickname profiles; crown/root water earned by winning and prerequisite-gated unlocks.
 - [x] Extra-action tokens, one-round mushroom lifetime, distinct wolf/giant targets, default host-controlled roster override, and remote move animations.
 - [x] Organic vertical trunk, expanding crown/root paths; locked node name only, unlocked bestiary hover.

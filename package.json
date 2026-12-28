@@ -1,6 +1,6 @@
 {
   "name": "srub",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,9 +11,6 @@
   },
   "engines": {
     "node": ">=22"
-  },
-  "dependencies": {
-    "@vercel/blob": "^3.0.1"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

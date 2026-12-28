@@ -2,7 +2,6 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createProfileService,nicknameId} from '../lib/profiles.js';
 import {createGameService} from '../lib/game-service.js';
-import {createBlobProfileStore} from '../lib/store.js';
 import {initialProgress,unlockStatus,unlockCharacter,winReward,CHARACTER_GRAPH} from '../public/creatures/progression.js';
 import {Conflict} from '../lib/store.js';
 
@@ -32,22 +31,6 @@ test('only matching branch water pays for each node; starter affinity and prereq
  p=winReward(p,'healer');assert.equal(p.water.life,1);
  assert.equal(CHARACTER_GRAPH.find(n=>n.id==='witch').requires[0],'leshy');
  assert.equal(unlockStatus({...p,unlocked:['domovoy'],water:{life:5,death:5}},'wolf').reason,'prerequisite');
-});
-test('profile blob persists without room TTL and rejects stale ETags',async()=>{
- class BlobNotFoundError extends Error{};class BlobPreconditionFailedError extends Error{};
- const objects=new Map(),writes=[];
- let n=0;
- const sdk={BlobNotFoundError,BlobPreconditionFailedError,
- async head(path){if(!objects.has(path))throw new BlobNotFoundError();return {etag:objects.get(path).etag};},
- async get(path){const item=objects.get(path);return item?{statusCode:200,stream:new Response(item.body).body}:null;},
- async put(path,body,opts){const prev=objects.get(path);if(prev&&!opts.allowOverwrite||opts.ifMatch&&opts.ifMatch!==prev?.etag)throw new BlobPreconditionFailedError();writes.push({path,opts});objects.set(path,{body,etag:String(++n)});}
- };
- const store=createBlobProfileStore(sdk),a=createProfileService(store);
- const p=await a.resolve('Durable');await a.award(p.id,'match','leshy');await a.unlock(p.id,'witch');
- const b=createProfileService(createBlobProfileStore(sdk));
- assert((await b.resolve('durable')).unlocked.includes('witch'));
- assert(writes.every(w=>w.path.startsWith('srub-profiles-v1/')&&w.opts.access==='private'&&!('ttlDays' in w.opts)));
- const stale=await store.read(p.id);await a.award(p.id,'match2','witch');await assert.rejects(()=>store.write(p.id,stale.profile,stale.etag),Conflict);
 });
 test('online lobby enforces unlocks; a completed win awards once, allows unlock, and persists across rooms',async()=>{
  const ps=createProfileService(records()),service=createGameService({profileService:ps});
