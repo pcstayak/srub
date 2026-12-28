@@ -7,6 +7,10 @@ export const CHARACTER_GRAPH=Object.freeze([
   {id:'giant',region:'crown',affinity:'life',requires:['domovoy'],cost:1},
   {id:'healer',region:'crown',affinity:'life',requires:['domovoy'],cost:1},
   {id:'witch',region:'roots',affinity:'death',requires:['leshy'],cost:1},
+  {id:'rusalka',region:'crown',affinity:'life',requires:['healer'],cost:1},
+  {id:'mara',region:'roots',affinity:'death',requires:['nochnitsa'],cost:1},
+  {id:'vodyanoi',region:'crown',affinity:'life',requires:['rusalka'],cost:1},
+  {id:'nochnitsa',region:'roots',affinity:'death',requires:['witch'],cost:1},
 ].map(n=>Object.freeze({...n,requires:Object.freeze(n.requires)})));
 export const STARTER_IDS=Object.freeze(CHARACTER_GRAPH.filter(n=>n.cost===0).map(n=>n.id));
 export const ALL_CHARACTER_IDS=Object.freeze(CHARACTER_GRAPH.map(n=>n.id));

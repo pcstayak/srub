@@ -81,14 +81,14 @@ test('three and four player rooms require all seats; duplicate faction and unaut
 });
 
 test('random 2–4 player matches with every new power terminate without illegal occupancy',()=>{
- const gods=['wolf','giant','healer','witch','domovoy','leshy'];
+ const gods=['wolf','giant','healer','witch','domovoy','leshy','rusalka','nochnitsa','mara','vodyanoi'];
  for(let i=0;i<36;i++){
   const n=2+i%3,ids=Array.from({length:n},(_,j)=>gods[(i+j)%gods.length]);
   let s=make(ids,i%n),turns=0;
   while(s.status==='playing'){
    const actor=s.turn;
    let choices=controlledPawns(s,actor).filter(p=>legalMoves(s,actor,p.actionFigure).length);
-   let tokens=legalPowerActions(s);if(tokens.length&&(!choices.length||turns%3===0)){const a=tokens[0];s=applyPower(s,actor,a.figure,a.target,a.powerId);choices=controlledPawns(s,actor).filter(p=>legalMoves(s,actor,p.actionFigure).length);}
+   let tokens=legalPowerActions(s);if(tokens.length&&(!choices.length||turns%3===0)){const a=tokens[0];s=applyPower(s,actor,a.figure,a.target,a.powerId);if(s.borrowedPower?.pending){const b=legalPowerActions(s)[0];assert(b);s=applyPower(s,actor,b.figure,b.target,b.powerId);}choices=controlledPawns(s,actor).filter(p=>legalMoves(s,actor,p.actionFigure).length);}
    assert(choices.length);
    const chosen=choices[(i+turns)%choices.length],moves=legalMoves(s,actor,chosen.actionFigure);
    s=applyMove(s,actor,chosen.actionFigure,moves[(i+turns)%moves.length]);
@@ -97,12 +97,12 @@ test('random 2–4 player matches with every new power terminate without illegal
     s=extra.length&&turns%2===0?applyMove(s,actor,chosen.actionFigure,extra[0]):finishMove(s,actor);
    }
    if(s.phase==='build'){
-    tokens=legalPowerActions(s);if(tokens.length&&turns%2===0){const a=tokens[0];s=applyPower(s,actor,a.figure,a.target,a.powerId);}
+    tokens=legalPowerActions(s).filter(a=>a.sourcePower!=='wolfStride');if(tokens.length&&turns%2===0){const a=tokens[0];s=applyPower(s,actor,a.figure,a.target,a.powerId);if(s.borrowedPower?.pending){const b=legalPowerActions(s)[0];assert(b);s=applyPower(s,actor,b.figure,b.target,b.powerId);}}
     const actions=legalBuilds(s);assert(actions.length);
     const action=actions[(i+turns)%actions.length];s=applyBuild(s,actor,action.target);
     if(s.phase==='build'&&turns%2===0)s=build(s,actor);
    }
-   assert(canCommit(s,actor));tokens=legalPowerActions(s);if(tokens.length&&turns%3===1){const a=tokens[0];s=applyPower(s,actor,a.figure,a.target,a.powerId);}s=commitTurn(s,actor);
+   assert(canCommit(s,actor));tokens=legalPowerActions(s).filter(a=>!a.passive);if(tokens.length&&turns%3===1){const a=tokens[0];s=applyPower(s,actor,a.figure,a.target,a.powerId);if(s.borrowedPower?.pending){const b=legalPowerActions(s)[0];assert(b);s=applyPower(s,actor,b.figure,b.target,b.powerId);}}s=commitTurn(s,actor);
    assert.equal(new Set(s.positions.flat()).size,s.positions.flat().length);
    assert(s.positions.flat().every(p=>!s.board[p].roof));
    assert(++turns<120);

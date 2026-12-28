@@ -1,7 +1,7 @@
 // Presentation-only legal-action model. Each option carries the existing,
 // authoritative room operation and payload. A reserve token filters the
 // action list; without one, placement/movement/construction remain default.
-import {legalPlacements,legalMoveRoutes,legalBuilds,legalPowerActions} from '../rules.js';
+import {legalPlacements,legalMoveRoutes,legalBuilds,legalPowerActions,powerInfo} from '../rules.js';
 import {playablePowerTargets} from './power-tray.js';
 
 export function turnActions(state,canAct,figure=null,buildActions){
@@ -9,15 +9,15 @@ export function turnActions(state,canAct,figure=null,buildActions){
   if(state.phase==='placement'){
     return legalPlacements(state).map(target=>({group:'place',target,op:'place',data:{target}}));
   }
-  const core=state.phase==='move'&&figure!==null?legalMoveRoutes(state,state.turn,figure).map(({target,steps,winning})=>({
+  const core=state.borrowedPower?.pending?[]:state.phase==='move'&&figure!==null?legalMoveRoutes(state,state.turn,figure).map(({target,steps,winning})=>({
     group:'move',target,op:'move',winning,data:{figure,move:target,...(steps.length>1?{steps}:{})}
   })):state.phase==='build'?(buildActions??legalBuilds(state)).map(action=>({
     group:'build',target:action.target,op:'build',kind:action.kind,powerId:null,data:{target:action.target,powerId:null}
   })):[];
   const seen=new Set();
-  const tokens=legalPowerActions(state,state.turn,state.pendingMove?.figure??figure).filter(a=>{
+  const tokens=legalPowerActions(state,state.turn,state.pendingMove?.figure??state.borrowedPower?.figure??(powerInfo(state,state.turn)?.power.targetSelf?null:figure)).filter(a=>{
     if(seen.has(a.target))return false;seen.add(a.target);return true;
-  }).map(a=>({group:'power:'+a.powerId,target:a.target,op:'power',kind:a.kind,powerId:a.powerId,data:{figure:a.figure,target:a.target,powerId:a.powerId}}));
+  }).map(a=>({group:'power:'+a.powerId,target:a.target,op:'power',kind:a.kind,powerId:a.powerId,sourcePower:a.sourcePower,data:{figure:a.figure,target:a.target,powerId:a.powerId}}));
   return [...core,...tokens];
 }
 

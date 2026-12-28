@@ -4,8 +4,9 @@
 export function effectsAt(state,target){
   return (state.effects??[]).filter(e=>e.target===target&&(e.expiresOnSeat!=null||e.expiresAtTurn==null||state.turnNumber<e.expiresAtTurn));
 }
+export function hasImmunity(state,pawn){return Boolean(pawn&&(state.pawnEffects??[]).some(e=>e.kind==='immunity'&&e.seat===pawn.seat&&e.figure===pawn.figure));}
 export function isBlockedByEffect(state,seat,target,action,pawn=null){
-  if((state.pawnEffects??[]).some(e=>e.kind==='immunity'&&e.seat===pawn?.seat&&e.figure===pawn?.figure))return false;
+  if(hasImmunity(state,pawn))return false;
   return effectsAt(state,target).some(e=>{
     const rule=e.restrict?.[action];
     return rule==='all'||(rule==='opponent'&&e.owner!==seat)||(rule==='owner'&&e.owner===seat);

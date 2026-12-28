@@ -5,7 +5,7 @@ import {CREATURES} from '../public/creatures/catalog.js';
 import {OPPONENT_TABLET_MATERIALS,opponentTabletMaterial} from '../public/art/catalog.js';
 
 test('all patron doll palettes reuse one of four illustrated opponent materials',()=>{
-  const expected={domovoy:'clay',healer:'clay',leshy:'slate',wolf:'ash',giant:'redwood',witch:'redwood'};
+  const expected={domovoy:'clay',healer:'clay',leshy:'slate',wolf:'ash',giant:'redwood',witch:'redwood',rusalka:'slate',nochnitsa:'ash'};
   for(const [id,g] of Object.entries(CREATURES)){
     assert.ok(Object.hasOwn(OPPONENT_TABLET_MATERIALS,g.color),id+' needs a palette mapping');
     if(id in expected)assert.equal(opponentTabletMaterial(g.color),expected[id]);

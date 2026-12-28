@@ -1,8 +1,8 @@
-import {addEffect,effectsAt} from './status-effects.js';
+import {addEffect,effectsAt,hasImmunity} from './status-effects.js';
 import {occupiedBy} from './board.js';
 import {neutralSeat,nextActiveSeat,activeSeats} from './pawns.js';
 export const MUSHROOMS={
-  boletus:{kind:'immunity',label:'Защита боровика',description:'Игнорирует ограничения клеток до конца следующего хода владельца.'},
+  boletus:{kind:'immunity',label:'Защита боровика',description:'Игнорирует ограничения клеток и вражеские способности до конца следующего хода владельца.'},
   amanita:{kind:'possession',label:'Морок мухомора',description:'Указанный игрок управляет этим духом до конца своего следующего хода.'},
 };
 export function plantMushroom(state,seat,target,kind){
@@ -11,7 +11,7 @@ export function plantMushroom(state,seat,target,kind){
 }
 export function consumeMushroom(state,pawn,target,actor){
   const mushroom=effectsAt(state,target).find(e=>MUSHROOMS[e.kind]);if(!mushroom)return;
-  if(mushroom.kind==='amanita'&&(state.pawnEffects??[]).some(e=>e.kind==='immunity'&&e.seat===pawn.seat&&e.figure===pawn.figure))return;
+  if(mushroom.kind==='amanita'&&hasImmunity(state,pawn))return;
   state.effects=state.effects.filter(e=>e!==mushroom);
   const owner=pawn.seat===neutralSeat(state)?actor:pawn.seat;
   const def=MUSHROOMS[mushroom.kind];

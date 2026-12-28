@@ -486,6 +486,8 @@ function matchPlayer(p,i,inventory,options,position,displayState=state){
   const g=CREATURES[p.god],info=powerInfo(state,i),active=['placing','playing'].includes(state.status)&&state.turn===i;
   const you=!local&&i===session.seat;
   const ready=active&&playablePowerTargets(options,info.power.id).length>0;
+  const mimicTypes=info.power.id==='mimic'&&ready?[...new Set(options.filter(a=>a.sourcePower).map(a=>a.sourcePower))]:[];
+  const mimicChoices=mimicTypes.map(id=>`<button type="button" class="mimic-source ${selectedToken?.sourcePower===id?'token-selected':''}" data-mimic-power="${esc(id)}" data-hover-card="mimic-source" data-hover-seat="${i}" aria-label="${esc(t('Заимствовать: ')+t(POWERS[id].name))}">${powerArt(id)}</button>`).join('');
   const powerLabel=t(info.power.name)+' · '+(inventory.count===null?'∞':inventory.count+'/'+info.maxUses);
   const passive=Boolean(info.power.maxMoves||info.power.maxBuilds);
   const tokenList=passive?`<button type="button" class="passive-power" data-hover-card="power" data-hover-seat="${i}" data-power-info="${i}" aria-label="${esc(t(info.power.name))}">${powerArt(info.power.id)}</button>`:inventory.occupied.map((occupied,slot)=>{
@@ -498,7 +500,7 @@ function matchPlayer(p,i,inventory,options,position,displayState=state){
     <div class="match-identity"><b title="${esc(p.name)}"><span class="match-turn-dot" aria-label="${t(active?'Сейчас ходит':'Ожидает')}"></span><span class="match-name">${esc(p.name)}${you?' <span class="muted">'+t('(вы)')+'</span>':''}</span></b><small>${t(g.name)}</small></div>
     ${tabletPawns(displayState,i)}
     ${playerEffectsAt(displayState,i).length?`<div class="tablet-statuses" aria-label="${esc(t('Эффекты'))}">${playerEffectsAt(displayState,i).map((e,index)=>`<button type="button" class="tablet-status" data-hover-card="player-status" data-hover-seat="${i}" data-hover-effect="${index}" aria-label="${esc(t(e.label))}">${statusIcon(e)}</button>`).join('')}</div>`:''}
-    <div class="token-reserve" role="group" aria-label="${esc(powerLabel)}">${tokenList}</div>
+    <div class="token-reserve" role="group" aria-label="${esc(powerLabel)}">${tokenList}${mimicChoices}</div>
     ${position==='bottom'?`<button type="button" id="matchSettings" class="match-settings-toggle ${!local&&connection==='offline'?'offline':''}" aria-label="${esc(t('Управление игрой'))}" title="${esc(t('Управление игрой'))}" aria-haspopup="dialog"><img alt="" draggable="false" src="/assets/match-settings.webp"></button>`:''}
   </div>`;
 }
@@ -529,6 +531,7 @@ function matchHoverContent(el){
     const e=playerEffectsAt(state,seat)[Number(el.dataset.hoverEffect)];if(!e)return '';
     return `<div class="hover-heading"><span class="hover-art">${statusIcon(e)}</span><strong>${esc(t(e.label))}</strong></div><p>${esc(t(e.description??e.label))}</p>`;
   }
+  if(el.dataset.hoverCard==='mimic-source'){const power=POWERS[el.dataset.mimicPower];return power?`<div class="hover-heading"><span class="hover-art">${powerArt(power.id)}</span><strong>${esc(t(power.name))}</strong></div><p>${esc(t(power.description))}</p>`:'';}
   if(el.dataset.hoverCard==='power'){
     const info=powerInfo(state,seat);
     return `<div class="hover-heading"><span class="hover-art">${powerArt(info.power.id)}</span><div><strong>${esc(t(info.power.name))}</strong><small>${esc(charges(info))}${el.classList.contains('empty')?' · '+esc(t('Использовано')):''}</small></div></div><p>${esc(t(info.power.description))}</p>`;
@@ -564,9 +567,9 @@ function tileHTML(id,c,ours,model,lastMarkers,displayState,actionableTiles){
   const justMoved=ours&&displayState.pendingMove?.move===id;
   const classes=['tile',c.roof?'roofed':'',selectable?'selectable':'',actionable?'actionable-pawn':'',immobile?'immobile':'',canPlace?'placeable':'',canMove?'legal':'',canBuild?'buildable':'',win?'winning':'',selected?'selected':'',justMoved?'moving-figure':'',built?'last-build':'',effect?'effect-'+effect.kind:'',powerOnly?'power-target':''].filter(Boolean).join(' ');
   const label=[t(buildingLabel(c)),g?t(g.name):'',owner&&owner.seat!==neutralSeat(displayState)?state.players[owner.seat]?.name:'',selectable?(immobile?t('Дух не может перейти'):t('Выбрать духа')):'',...options.map(a=>optionName(a,c)),...effectList.map(e=>t(e.label)),built?t('Последнее действие строительства'):''].filter(Boolean).join(', ');
-  const markerFor=a=>a.op==='move'?(a.winning?'★':a.data.steps?.length>1?'••':'•'):a.op==='place'?'◦':a.powerId?powerArt(a.powerId):`<img class="build-target-icon" src="${constructionArt(a.kind)}" alt="" draggable="false">`;
+  const markerFor=a=>a.op==='move'?(a.winning?'★':a.data.steps?.length>1?'••':'•'):a.op==='place'?'◦':a.powerId?powerArt(a.sourcePower??a.powerId):`<img class="build-target-icon" src="${constructionArt(a.kind)}" alt="" draggable="false">`;
   const marker=options.length?`<span aria-hidden="true" class="action-marker ${canMove?'move-marker-v3':''} ${powerOnly?'token-target-marker':canBuild?'build-target-marker':''}">${options.map(markerFor).join('')}</span>`:'';
-  return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''}><span class="tile-surface"></span>${towerHTML(c)}${effectList.some(e=>e.kind==='windfall')?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color} ${pawnUnavailable(displayState,owner.seat,owner.figure)&&!(ours&&controlled)?'unavailable':''}"><img src="${pawnArtwork(state,owner.seat)}" alt="" draggable="false">${seatBadge(state,owner.seat)}<span class="pawn-effects">${statusBadges(pawnEffectsAt(displayState,owner.seat,owner.figure))}</span></span>`:''}${marker}${effectList.some(e=>e.kind==='ward')?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${effectList.filter(e=>['boletus','amanita'].includes(e.kind)).map(e=>`<img class="effect-emblem mushroom" src="${ART.effect[e.kind]}" alt="${esc(t(e.label))}" draggable="false">`).join('')}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
+  return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''}><span class="tile-surface"></span>${towerHTML(c)}${effectList.some(e=>e.kind==='water')?`<img class="water-pool" src="${ART.effect.water}" alt="" aria-hidden="true" draggable="false">`:''}${effectList.some(e=>e.kind==='windfall')?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color} ${pawnUnavailable(displayState,owner.seat,owner.figure)&&!(ours&&controlled)?'unavailable':''}"><img src="${pawnArtwork(state,owner.seat)}" alt="" draggable="false">${seatBadge(state,owner.seat)}<span class="pawn-effects">${statusBadges(pawnEffectsAt(displayState,owner.seat,owner.figure))}</span></span>`:''}${marker}${effectList.some(e=>e.kind==='ward')?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${effectList.filter(e=>['boletus','amanita'].includes(e.kind)).map(e=>`<img class="effect-emblem mushroom" src="${ART.effect[e.kind]}" alt="${esc(t(e.label))}" draggable="false">`).join('')}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
 }
 function selectTarget(targets,id){
   const intent=targetIntent(targets,id);
@@ -585,10 +588,12 @@ function renderGame(){
   remoteMotion.clear();hoverCard.reset();clearDrag();
   const canAct=canInteract(),allBuildActions=canAct?legalBuilds(state):[];
   if(canAct&&state.phase==='move'&&state.pendingMove)figure=state.pendingMove.figure;
+  if(canAct&&state.borrowedPower)figure=state.borrowedPower.figure;
   const options=turnActions(state,canAct,figure,allBuildActions);
   if(selectedToken&&(!canAct||selectedToken.seat!==state.turn||!playablePowerTargets(options,selectedToken.powerId).length))selectedToken=null;
   const actionableTiles=actionablePawnTiles(state,canAct,allBuildActions);
-  const model=targetingModel(options,selectedToken?.powerId);
+  if(canAct&&state.borrowedPower?.pending)selectedToken={seat:state.turn,slot:0,powerId:state.borrowedPower.powerId};
+  const model=targetingModel(selectedToken?.sourcePower?options.filter(a=>a.sourcePower===selectedToken.sourcePower):options,selectedToken?.powerId);
   const displayState=moveDisplayState(state,revision,movePreview);
   const inventories=reconcileInventories(displayState);
   const displayLast=displayState.pendingMove??displayState.last;
@@ -621,13 +626,14 @@ function renderGame(){
     };
     if(tile.classList.contains('selectable'))tile.onpointerdown=e=>beginDrag(e,owner,tile);
   }
+  for(const button of app.querySelectorAll('[data-mimic-power]'))button.onclick=()=>{if(!canInteract())return;const id=button.dataset.mimicPower;selectedToken=selectedToken?.sourcePower===id?null:{seat:state.turn,slot:0,powerId:'mimic',sourcePower:id};error='';renderGame();};
   for(const button of app.querySelectorAll('[data-token-seat]')){
     const token={seat:Number(button.dataset.tokenSeat),slot:Number(button.dataset.tokenSlot),powerId:button.dataset.powerId};
     const ready=button.classList.contains('playable');
     button.onclick=()=>{
       if(pending||performance.now()<suppressClickUntil)return;
       if(!ready){openPowerInfo(token.seat);return;}
-      const chosen=selectedToken?.seat===token.seat&&selectedToken.slot===token.slot;
+      const chosen=selectedToken?.seat===token.seat&&selectedToken.slot===token.slot&&!selectedToken.sourcePower;
       selectedToken=chosen?null:token;error='';renderGame();
     };
     if(ready)button.onpointerdown=e=>beginTokenDrag(e,token,button);

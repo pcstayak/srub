@@ -23,13 +23,11 @@ test('each starter has a separate illustrated bestiary card with bilingual lore 
    assert.notEqual(card.portrait,ART.pawn[id]);
    assert.equal(card.powerName,translate(locale,POWERS[CREATURES[id].powerId].name));
    assert.equal(card.powerDescription,translate(locale,POWERS[CREATURES[id].powerId].description));
-   assert.equal(card.powerUses,powerUsesLabel(POWERS[CREATURES[id].powerId].maxUses,locale));
+   assert.equal(card.powerUses,(POWERS[CREATURES[id].powerId].useLimitLabel?translate(locale,POWERS[CREATURES[id].powerId].useLimitLabel):powerUsesLabel(POWERS[CREATURES[id].powerId].maxUses,locale)));
    assert.equal(new URL(card.sourceUrl).protocol,'https:');
    assert(card.lore&&card.history&&card.portraitAlt);
   }
-  const webp=await readFile(new URL('../public'+ART.portrait[id],import.meta.url));
-  assert.equal(webp.subarray(0,4).toString(),'RIFF');
-  assert.equal(webp.subarray(8,12).toString(),'WEBP');
+  for(const art of [ART.portrait[id],ART.avatar[id],ART.pawn[id],ART.powerToken[CREATURES[id].powerId]]){const webp=await readFile(new URL('../public'+art,import.meta.url));assert.equal(webp.subarray(0,4).toString(),'RIFF');assert.equal(webp.subarray(8,12).toString(),'WEBP');}
  }
  assert.equal(characterCard('unknown','en'),null);
 });

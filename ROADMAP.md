@@ -1,6 +1,6 @@
 # Srub / Сруб — project roadmap
 
-## Current baseline (v0.8.1)
+## Current baseline (v0.9.0)
 
 - Opponent plaques use the material closest to the patron’s wooden doll; reuse the existing four-material pool, with material-specific ink colors.
 
@@ -16,7 +16,10 @@
 - [x] Extra-action tokens, one-round mushroom lifetime, distinct wolf/giant targets, default host-controlled roster override, and remote move animations.
 - [x] Organic vertical trunk, expanding crown/root paths; locked node name only, unlocked bestiary hover.
 - [x] Shared or possessed doll cannot win by height; singular patron names.
-- [ ] Playtest balance of all six patrons, particularly possession and neutral-pawn interactions.
+- [x] Four more patrons: Rusalka (radial pull), Nochnitsa (radial push), Mara (source-specific active theft / passive borrow), Vodyanoi (persistent paired pools).
+- [x] Generalized pawn-level porcini immunity; deeper graph tiers and original cards, avatars, carved dolls and tokens.
+- [ ] Add a future patron that removes persistent water and/or other permanent tile statuses.
+- [ ] Playtest balance of all ten patrons, particularly possession and neutral-pawn interactions.
 - [ ] Evaluate progression pace (1 win per node initially), add deeper antagonistic branches and unlock requirements.
 - [ ] Achievements and lifetime statistics beyond the water economy; optional account recovery/auth if private nickname-only play expands.
 

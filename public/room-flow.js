@@ -94,7 +94,7 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
   else if(op==='build'){
     next.game=applyBuild(was,seat,data.target,data.powerId??null);
     next.stats[seat].builds++;
-  }else if(op==='power'){next.game=applyPower(was,seat,data.figure,data.target,data.powerId);next.stats[seat].powers++;}
+  }else if(op==='power'){next.game=applyPower(was,seat,data.figure,data.target,data.powerId);if(!next.game.borrowedPower?.pending)next.stats[seat].powers++;}
   else if(op==='finishMove'){next.game=finishMove(was,seat);}
   else if(op==='commit'){next.game=commitTurn(was,seat);next.history=[];}
   else if(op==='undo'){

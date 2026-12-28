@@ -69,12 +69,12 @@ test('room undo restores token stock, tile effects, and stats independently of m
 test('host can toggle unrestricted roster without granting profile unlocks; guests cannot',()=>{
  const p=id=>({id,unlocked:['domovoy','leshy'],water:{life:0,death:0}});
  let f=createLobby('A',0,{profile:p('A')});f=joinLobby(f,'B',p('B'));
- assert.equal(availableCharacters(f,0).length,6);
+ assert.equal(availableCharacters(f,0).length,10);
  f=roomAction(f,1,'select',{god:'witch'});f=roomAction(f,1,'ready',{value:true});
  assert.throws(()=>roomAction(f,1,'devCharacters',{value:false}));
  f=roomAction(f,0,'devCharacters',{value:false});
  assert.equal(f.players[1].god,null);assert.equal(f.players[1].ready,false);assert.equal(availableCharacters(f,1).length,2);
  assert.throws(()=>roomAction(f,1,'select',{god:'witch'}));
- f=roomAction(f,0,'devCharacters',{value:true});assert.equal(availableCharacters(f,1).length,6);
+ f=roomAction(f,0,'devCharacters',{value:true});assert.equal(availableCharacters(f,1).length,10);
  assert.deepEqual(f.players[1].unlocked,['domovoy','leshy']);
 });

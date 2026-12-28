@@ -12,7 +12,7 @@ export function matchStatus(state,t=x=>x){
     const charcoal=shared&&seats.every(seat=>state.positions[seat].length>=pawnCount(state,seat));
     return {stage:t('Расстановка ')+Math.min(placed+1,total)+'/'+total,name,action:t(charcoal?'Ставит угольного духа':'Ставит духа')};
   }
-  const action=state.pendingWinner!=null?'Подтверждение победы':state.phase==='commit'?'Завершение хода':state.phase==='build'?(canCommit(state)?'Стройка или завершение':'Строительство'):state.pendingMove?'Переход или стройка':'Переход';
+  const action=state.borrowedPower?.pending?'Применяет чужую способность':state.pendingWinner!=null?'Подтверждение победы':state.phase==='commit'?'Завершение хода':state.phase==='build'?(canCommit(state)?'Стройка или завершение':'Строительство'):state.pendingMove?'Переход или стройка':'Переход';
   return {stage:t('Ход ')+state.turnNumber,name,action:t(action)};
 }
 
