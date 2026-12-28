@@ -461,3 +461,21 @@ body:has(#matchRoot.is-board-focus){overflow:hidden}
 /* Language is chosen before creating or joining a room. */
 .header-actions .language-switch{display:none}
 body:has(.lobby) .header-actions .language-switch{display:flex}
+
+
+/* A small parchment tooltip, positioned above physical components. Its
+   pointer-transparent surface never intercepts a piece or token drag. */
+.match-hover-card{
+  position:fixed;z-index:10010;width:min(290px,calc(100vw - 16px));
+  padding:12px 14px;background:#f4e7cb;color:#493a2b;
+  border:1px solid #8e7351;border-radius:5px 7px 6px 4px;
+  box-shadow:0 6px 20px #4735234a,inset 0 0 0 3px #d4b68945;
+  pointer-events:none;font:13px/1.48 Lora,Georgia,serif;
+  overflow-wrap:anywhere;
+}
+.hover-heading{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.hover-heading strong{display:block;font:700 21px/1.06 "Cormorant Garamond",Lora,Georgia,serif}
+.hover-heading small{display:block;color:#716047;font-size:11px;margin-top:3px}
+.hover-art{width:31px;height:31px;display:grid;place-items:center;flex:none}
+.hover-art img{max-width:100%;max-height:100%;object-fit:contain}
+.match-hover-card p{margin:0;line-height:1.43}

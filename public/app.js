@@ -10,11 +10,13 @@ import {turnActions,targetingModel,targetIntent} from './ui/turn-actions.js';
 import {powerTray,playablePowerTargets} from './ui/power-tray.js';
 import {playerOrder} from './ui/player-perspective.js';
 import {createBoardFocus} from './ui/board-focus.js';
+import {createHoverCard} from './ui/hover-card.js';
 import {characterCard} from './ui/character-card.js';
 import {renderCharacterTree,graphHasCharacter} from './ui/character-tree.js';
 const DEMO=false; // Standalone demo build sets this to true.
 const app=document.getElementById('app');
 const matchRoot=document.getElementById('matchRoot');
+const hoverCard=createHoverCard({root:matchRoot,doc:document,contentFor:matchHoverContent});
 const dlg=document.getElementById('rulesDialog');
 document.getElementById('rulesButton').onclick=()=>dlg.showModal();
 for(const id of ['closeRules','understood'])document.getElementById(id).onclick=()=>dlg.close();
@@ -319,7 +321,7 @@ document.addEventListener('pointermove',e=>{
   if(!drag||drag.id!==e.pointerId)return;
   if(!drag.active&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return;
   if(!drag.active){
-    drag.active=true;drag.source.classList.add('dragging-source');
+    drag.active=true;hoverCard.hide();drag.source.classList.add('dragging-source');
     const ghost=document.createElement('div');
     if(drag.kind==='power'){
       ghost.className='drag-ghost power-ghost';ghost.innerHTML=powerArt(drag.token.powerId);
@@ -388,7 +390,7 @@ function matchPlayer(p,i,inventory,options,position){
   const tokenList=inventory.occupied.map((occupied,slot)=>{
     const chosen=selectedToken?.seat===i&&selectedToken.slot===slot;
     const label=powerLabel+' · '+t(occupied?(ready?'Можно применить':'Справка о способности'):'Использовано');
-    return occupied?`<button type="button" class="power-slot filled ${ready?'playable':''} ${chosen?'token-selected':''}" data-token-seat="${i}" data-token-slot="${slot}" data-power-id="${info.power.id}" aria-label="${esc(label)}" aria-pressed="${chosen}" title="${esc(label)}"><span class="power-piece">${powerArt(info.power.id)}</span>${inventory.stacked?`<span class="token-count">${inventory.count===null?'∞':inventory.count}</span>`:''}</button>`:`<span class="power-slot empty" aria-label="${esc(label)}" title="${esc(label)}">${inventory.stacked?`<span class="token-count">0</span>`:''}</span>`;
+    return occupied?`<button type="button" class="power-slot filled ${ready?'playable':''} ${chosen?'token-selected':''}" data-token-seat="${i}" data-token-slot="${slot}" data-power-id="${info.power.id}" data-hover-card="power" data-hover-seat="${i}" aria-label="${esc(label)}" aria-pressed="${chosen}"><span class="power-piece">${powerArt(info.power.id)}</span>${inventory.stacked?`<span class="token-count">${inventory.count===null?'∞':inventory.count}</span>`:''}</button>`:`<span class="power-slot empty" data-hover-card="power" data-hover-seat="${i}" aria-label="${esc(label)}">${inventory.stacked?`<span class="token-count">0</span>`:''}</span>`;
   }).join('');
   const placement=state.status==='placing'?'<span class="placement-pips" aria-label="'+esc(state.positions[i].length+'/2')+'">'+[0,1].map(n=>'<i class="'+(n<state.positions[i].length?'placed':'')+'"></i>').join('')+'</span>':'';
   return `<div class="match-player tray-${position} ${g.color} ${active?'active':''}" data-match-seat="${i}">
@@ -397,6 +399,14 @@ function matchPlayer(p,i,inventory,options,position){
     ${placement}<div class="token-reserve" role="group" aria-label="${esc(powerLabel)}">${tokenList}</div>
     ${position==='top'?`<button type="button" id="matchSettings" class="match-settings-toggle ${!local&&connection==='offline'?'offline':''}" aria-label="${esc(t('Управление игрой'))}" title="${esc(t('Управление игрой'))}" aria-haspopup="dialog"><img alt="" draggable="false" src="/assets/match-settings.webp"></button>`:''}
   </div>`;
+}
+function matchHoverContent(el){
+  const seat=Number(el.dataset.hoverSeat),p=state?.players[seat];if(!p)return '';
+  if(el.dataset.hoverCard==='power'){
+    const info=powerInfo(state,seat);
+    return `<div class="hover-heading"><span class="hover-art">${powerArt(info.power.id)}</span><div><strong>${esc(t(info.power.name))}</strong><small>${esc(charges(info))}${el.classList.contains('empty')?' · '+esc(t('Использовано')):''}</small></div></div><p>${esc(t(info.power.description))}</p>`;
+  }
+  return '';
 }
 function openPowerInfo(seat){
   const p=state?.players[seat];if(!p)return;
@@ -435,7 +445,7 @@ function selectTarget(targets,id){
   if(intent.kind==='commit')submit(intent.action.op,intent.action.data);
 }
 function renderGame(){
-  clearDrag();
+  hoverCard.reset();clearDrag();
   const canAct=canInteract(),allBuildActions=canAct?legalBuilds(state):[];
   const options=turnActions(state,canAct,figure,allBuildActions);
   if(selectedToken&&(!canAct||selectedToken.seat!==state.turn||!playablePowerTargets(options,selectedToken.powerId).length))selectedToken=null;
@@ -488,7 +498,7 @@ bind('closeMatchSettings','click',()=>$('matchSettingsDialog').close());
 bind('matchFullscreen','click',()=>{if(room?.phase!=='game')return;$('matchSettingsDialog').close();clearDrag();void boardFocus.toggle();});
 bind('matchRules','click',()=>{$('matchSettingsDialog').close();dlg.showModal();});
 bind('resign','click',()=>{if(room?.phase==='game'&&!pending){$('matchSettingsDialog').close();$('resignDialog').showModal();}});
-function render(){clearDrag();clearInterval(countdownTimer);if(room?.phase!=='game'){boardFocus.leaveMatch();for(const id of ['abilityDialog','resignDialog','matchSettingsDialog'])if($(id)?.open)$(id).close();if(app.querySelector('.board-first-game')&&dlg.open)dlg.close();}if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(['lobby','results'].includes(room.phase)&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(room.phase==='results')renderResults();else if(room.phase==='game')renderGame();else renderRoomLobby();}
+function render(){hoverCard.reset();clearDrag();clearInterval(countdownTimer);if(room?.phase!=='game'){boardFocus.leaveMatch();for(const id of ['abilityDialog','resignDialog','matchSettingsDialog'])if($(id)?.open)$(id).close();if(app.querySelector('.board-first-game')&&dlg.open)dlg.close();}if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(['lobby','results'].includes(room.phase)&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(room.phase==='results')renderResults();else if(room.phase==='game')renderGame();else renderRoomLobby();}
 bind('cancelResign','click',()=>$('resignDialog').close());
 bind('confirmResign','click',()=>{const d=$('resignDialog');d.close();if(room?.phase==='game'&&!pending)void submit('resign');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&!local)poll();else clearTimeout(timer);});
