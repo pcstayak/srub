@@ -348,7 +348,7 @@ body:has(#matchRoot.is-board-focus){overflow:hidden}
 }
 .match-toolbar,.match-aux{
   position:absolute;left:50%;transform:translate(-50%,-50%);z-index:9;
-  width:82%;display:flex;align-items:center;justify-content:space-between;gap:4px;
+  width:60%;display:flex;align-items:center;justify-content:space-between;gap:4px;
   color:#5c4939;font:600 clamp(10px,2.05cqw,14px)/1.1 Lora,Georgia,serif;
 }
 .match-toolbar{top:15.6%}
@@ -373,11 +373,7 @@ body:has(#matchRoot.is-board-focus){overflow:hidden}
     linear-gradient(currentColor,currentColor) left bottom/36% 2px no-repeat,linear-gradient(currentColor,currentColor) left bottom/2px 36% no-repeat,
     linear-gradient(currentColor,currentColor) right bottom/36% 2px no-repeat,linear-gradient(currentColor,currentColor) right bottom/2px 36% no-repeat;
 }
-.focus-active .fullscreen-glyph{transform:scale(.78);background:
-    linear-gradient(currentColor,currentColor) 29% 29%/30% 2px no-repeat,linear-gradient(currentColor,currentColor) 29% 29%/2px 30% no-repeat,
-    linear-gradient(currentColor,currentColor) 71% 29%/30% 2px no-repeat,linear-gradient(currentColor,currentColor) 71% 29%/2px 30% no-repeat,
-    linear-gradient(currentColor,currentColor) 29% 71%/30% 2px no-repeat,linear-gradient(currentColor,currentColor) 29% 71%/2px 30% no-repeat,
-    linear-gradient(currentColor,currentColor) 71% 71%/30% 2px no-repeat,linear-gradient(currentColor,currentColor) 71% 71%/2px 30% no-repeat}
+.focus-active .fullscreen-glyph{transform:scale(.8)}
 .match-language{gap:0}
 .match-language .match-control{color:#8a755b;min-width:22px}
 .match-language .match-control[aria-pressed="true"]{color:#44362b;font-weight:700;text-decoration:underline;text-underline-offset:3px}
