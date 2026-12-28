@@ -26,6 +26,6 @@ test('match administration is in the persistent settings dialog, not between the
  const menu=html.slice(html.indexOf('<dialog id="matchSettingsDialog"'),html.indexOf('<dialog id="abilityDialog"'));
  for(const id of ['matchRules','matchFullscreen','resign','matchSettingsStatus'])assert.ok(menu.includes('id="'+id+'"'));
  assert.ok(html.indexOf('<main id="matchRoot"')<html.indexOf('<dialog id="matchSettingsDialog"'));
- assert.match(js,/position==='top'\?\`<button type="button" id="matchSettings"/);
+ assert.match(js,/position==='bottom'\?\`<button type="button" id="matchSettings"/);
  assert.match(css,/body:has\(\.lobby\) \.header-actions \.language-switch\{display:flex\}/);
 });

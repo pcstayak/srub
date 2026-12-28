@@ -8,7 +8,7 @@ import {createMovePreview,createBuildPreview,moveDisplayState} from './ui/move-p
 import {actionablePawnTiles} from './ui/actionable-pawns.js';
 import {turnActions,targetingModel,targetIntent} from './ui/turn-actions.js';
 import {powerTray,playablePowerTargets} from './ui/power-tray.js';
-import {playerOrder} from './ui/player-perspective.js';
+import {playerOrder,matchPerspective} from './ui/player-perspective.js';
 import {createBoardFocus} from './ui/board-focus.js';
 import {createHoverCard} from './ui/hover-card.js';
 import {pawnEffectsAt,playerEffectsAt,pawnUnavailable} from './ui/pawn-status.js';
@@ -427,8 +427,14 @@ function matchPlayer(p,i,inventory,options,position,displayState=state){
     ${tabletPawns(displayState,i)}
     ${playerEffectsAt(displayState,i).length?`<div class="tablet-statuses" aria-label="${esc(t('Эффекты'))}">${playerEffectsAt(displayState,i).map((e,index)=>`<button type="button" class="tablet-status" data-hover-card="player-status" data-hover-seat="${i}" data-hover-effect="${index}" aria-label="${esc(t(e.label))}">${statusIcon(e)}</button>`).join('')}</div>`:''}
     <div class="token-reserve" role="group" aria-label="${esc(powerLabel)}">${tokenList}</div>
-    ${position==='top'?`<button type="button" id="matchSettings" class="match-settings-toggle ${!local&&connection==='offline'?'offline':''}" aria-label="${esc(t('Управление игрой'))}" title="${esc(t('Управление игрой'))}" aria-haspopup="dialog"><img alt="" draggable="false" src="/assets/match-settings.webp"></button>`:''}
+    ${position==='bottom'?`<button type="button" id="matchSettings" class="match-settings-toggle ${!local&&connection==='offline'?'offline':''}" aria-label="${esc(t('Управление игрой'))}" title="${esc(t('Управление игрой'))}" aria-haspopup="dialog"><img alt="" draggable="false" src="/assets/match-settings.webp"></button>`:''}
   </div>`;
+}
+function matchOpponents(seats){
+  return `<div class="opponent-row">${seats.map(i=>{
+    const p=state.players[i],g=CREATURES[p.god],active=state.turn===i;
+    return `<button class="opponent-tablet ${active?'active':''} ${state.eliminated?.includes(i)?'eliminated':''}" data-hover-card="faction" data-hover-seat="${i}" aria-label="${esc(p.name+' · '+t(g.name)+(active?' · '+t('Сейчас ходит'):''))}"><span class="match-avatar"><img src="${ART.avatar[p.god]??ART.portrait[p.god]}" alt=""></span><span class="match-identity"><b>${esc(p.name)}</b><small>${esc(t(g.name))}</small></span></button>`;
+  }).join('')}</div>`;
 }
 function matchHoverContent(el){
   const seat=Number(el.dataset.hoverSeat),p=state?.players[seat];if(!p)return '';
@@ -497,9 +503,9 @@ function renderGame(){
   const inventories=reconcileInventories(displayState);
   const displayLast=displayState.pendingMove??displayState.last;
   const lastMarkers=routeMarkers(displayLast),edges=routeEdges(displayLast);
-  const [topSeat,bottomSeat]=displayOrder();
+  const {ownSeat:bottomSeat,opponents}=matchPerspective(state,session?.seat,local);
   app.innerHTML=`<section class="game board-first-game">
-  <div class="match-table board-wrap ${pending?'busy':''}"><div class="board-stage">${matchPlayer(state.players[topSeat],topSeat,inventories[topSeat],options,'top',displayState)}
+  <div class="match-table board-wrap ${pending?'busy':''}"><div class="board-stage">${matchOpponents(opponents)}
     <div class="board" aria-label="${t('Игровое поле')}">${Object.entries(displayState.board).map(([id,c])=>tileHTML(id,c,canAct,model,lastMarkers,displayState,actionableTiles)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div></div>
     ${matchPlayer(state.players[bottomSeat],bottomSeat,inventories[bottomSeat],options,'bottom',displayState)}${error?`<div class="board-error" role="alert">${esc(t(error))}</div>`:''}</div></div></section>`;
   for(const tile of app.querySelectorAll('[data-cell]')){

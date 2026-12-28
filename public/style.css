@@ -517,3 +517,12 @@ body:has(.lobby) .header-actions .language-switch{display:flex}
 .hover-faction small{display:block;color:#715c46;font-size:11px;margin:3px 0 7px}
 .hover-faction b{display:block;font-size:12px;margin-bottom:4px}
 .match-hover-card .hover-lore{margin-top:10px;padding-top:8px;border-top:1px solid #bda47f;font-size:12px;color:#614d36}
+/* Compact opponent strip; the interactive reserve belongs to the viewer. */
+.opponent-row{position:absolute;z-index:15;top:var(--tray-top);left:50%;transform:translate(-50%,-50%);width:86%;height:10%;display:flex;justify-content:center;align-items:center;gap:2%;pointer-events:none}
+.opponent-tablet{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;max-width:32%;height:84%;padding:2px 6px;background:#e7d7b8;border:2px solid #8a7458;border-radius:44% 9% 13% 45% / 19% 19% 22% 20%;box-shadow:1px 2px 0 #78634c;color:#302b23;pointer-events:auto}
+.opponent-tablet .match-avatar{width:clamp(24px,5.5cqw,40px);height:clamp(24px,5.5cqw,40px);flex-shrink:0}
+.opponent-tablet .match-identity{min-width:0;text-align:left}
+.opponent-tablet .match-identity b,.opponent-tablet .match-identity small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opponent-tablet.active,.match-player.active .match-avatar{outline:3px solid #2e2923;outline-offset:2px}
+.opponent-tablet.eliminated{opacity:.48;filter:grayscale(1)}
+.match-player.tray-bottom{width:79%;padding-inline:2.3%}
