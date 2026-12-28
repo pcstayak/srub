@@ -14,7 +14,7 @@
   <div class="header-actions"><div class="language-switch" role="group" aria-label="Язык" data-i18n-aria="Язык"><button type="button" data-language="ru" lang="ru" aria-label="Русский" aria-pressed="true">RU</button><button type="button" data-language="en" lang="en" aria-label="English" aria-pressed="false">EN</button></div><button class="quiet" id="rulesButton"><span data-i18n>Правила игры</span></button></div>
 </header>
 <main id="app" aria-live="polite"></main>
-<footer><span data-i18n>Сруб</span><span><span data-i18n>2 игрока</span> · v0.6.6</span></footer>
+<footer><span data-i18n>Сруб</span><span><span data-i18n>2 игрока</span> · v0.6.7</span></footer>
 </div>
 <dialog id="rulesDialog">
   <div class="dialog-top"><h2 data-i18n>Как играть</h2><button class="quiet" id="closeRules" aria-label="Закрыть" data-i18n-aria="Закрыть">✕</button></div>
@@ -25,10 +25,11 @@
     <li><b data-i18n>Вселитесь в готовую избу.</b> <span data-i18n>Если ваш дух переходит со второго яруса в готовую избу (уровень 3), вы выигрываете сразу, без строительства.</span></li>
     <li><b data-i18n>Избегайте тупиков.</b> <span data-i18n>Если ни один ваш дух не может сделать допустимый ход, побеждает соперник.</span></li>
   </ol>
-  <p class="subtle" data-i18n>Нажатие на клетку или отпускание перетаскиваемого духа выполняет действие сразу. Отмены нет. У каждого персонажа одна своя способность. Выберите её вместо обычного режима строительства, затем нажмите на подходящую клетку. Число использований зависит от способности.</p>
+  <p class="subtle" data-i18n>Нажмите на доступную клетку или перетащите духа. Если доступно несколько действий, выберите значок; единственное действие выполняется сразу. В режиме «Действие» сначала выберите значок действия у активного игрока, затем клетку. Отмены выполненного действия нет. Число использований способности зависит от персонажа.</p>
   <p class="subtle" data-i18n>Цветная общая грань клеток показывает путь духа. Молоток отмечает строительство, в том числе на покинутой клетке.</p>
   <div id="rulesPowers" class="rules-gods"></div>
   <button class="primary full" id="understood" data-i18n>Понятно</button>
 </dialog>
+<dialog id="abilityDialog" class="ability-dialog"></dialog>
 </body>
 </html>

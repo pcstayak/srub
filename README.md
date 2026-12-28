@@ -1,7 +1,13 @@
-# Srub / Сруб — v0.6.6
+# Srub / Сруб — v0.6.7
 
 An original, small Russian/English 1v1 strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The base mechanics are unchanged; v0.6 revises Оберег and adds a full room lifecycle.
+
+## Board-first match UI and action targeting (v0.6.7)
+
+The match screen is now a compact table: the opponent at the top (seat 1 in local play), the board in the center, and the local player at the bottom. The active player is highlighted and power charges are shown as pips. Tap either player's power icon to read its description; phase instructions, repeated victory rules, and last-turn paragraphs have been removed from the match screen.
+
+A temporary browser-local **Tile / Action** switch allows playtesting both interaction styles. Tile (default) shows every legal target and both icons where actions overlap; single choices commit immediately and multiple choices open a small anchored icon menu. Click outside or press Escape to dismiss without committing. Action shows an icon dock on the active player's strip if there are multiple action groups; selecting an icon filters the board to its legal targets. Both use the presentation-only `public/ui/turn-actions.js` model and the same existing, authoritative room actions. The preference is saved locally; it does not change or synchronize gameplay state. No gameplay, persistence or progression rules have changed.
 
 ## Actionable pawn highlights (v0.6.6)
 
