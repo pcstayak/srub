@@ -25,7 +25,7 @@ export function createHoverCard({root,doc,contentFor,delay=HOLD_MS}){
     node.style.left=rect.x+'px';node.style.top=rect.y+'px';
   }
   root.addEventListener('pointerover',e=>{const el=target(e);if(e.pointerType==='mouse'&&!e.buttons&&el&&!el.contains(e.relatedTarget))show(el);});
-  root.addEventListener('pointerout',e=>{const el=target(e);if(e.pointerType==='mouse'&&el===anchor&&!el.contains(e.relatedTarget))hide();});
+  root.addEventListener('pointerout',e=>{const el=target(e);if(e.pointerType==='mouse'&&el&&el===anchor&&!el.contains(e.relatedTarget))hide();});
   root.addEventListener('focusin',e=>{const el=target(e);if(el?.matches(':focus-visible'))show(el);});
   root.addEventListener('focusout',e=>{if(target(e)===anchor)hide();});
   root.addEventListener('contextmenu',e=>{if(target(e))e.preventDefault();});
