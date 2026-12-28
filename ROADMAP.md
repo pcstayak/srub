@@ -13,7 +13,8 @@
 - [ ] Evaluate progression pace (1 win per node initially), add deeper antagonistic branches and unlock requirements.
 - [ ] Achievements and lifetime statistics beyond the water economy; optional account recovery/auth if private nickname-only play expands.
 
-## Historical milestones (v0.6.5)
+## Historical milestones (v0.3–v0.6.5)
+These are historical release notes, not the current rules or active backlog.
 - [x] 19 hexes, free alternating placement, random first player, direct move/build, immediate height victory, ruined-house blockers.
 - [x] Russian interface, drag-and-drop, room code, remote state synchronization.
 - [x] Approve and implement powers: Домовой — Оберег; Леший — Бурелом (temporary, blocks movement and construction). Both currently have two uses each. Usage limits live on individual power definitions, not in a global rule. Each creature has exactly one power; the separate catalog/module assignment is configurable.
@@ -39,28 +40,23 @@
 
 - [x] v0.6.5: expandable, tree-shaped crown/root prerequisite graph with starter nodes on the trunk; data-driven layout and empty branch tips. No new characters, costs or unlock behavior.
 
-## Future milestone: Древо персонажей — крона и корни
-**Status: visual prerequisite graph and starter roster implemented in v0.6.5; persistent profiles, rewards and actual graph unlock rules remain deferred pending design approval.**
+## Progression milestone: Древо персонажей — крона и корни
+**Status: implemented in v0.7.0; current details in DESIGN.md. The original concept below is retained for context.**
 
 User's concept:
 - A single visual progression graph shaped like a tree, with branches/crown above and roots below.
 - Revised reward rule: winning a match earns one point in the affinity of the winning character (crown or roots). Losses do not earn progression points. Spend each resource on characters in its corresponding region, subject to prerequisites.
-- Candidate resource names: Leaves / Seeds (Листья / Семена). Keep affinity separate from node region so both starter characters can sit on the trunk while earning different resources. Confirm starter affinities and resource names before implementing rewards.
+- Final resource names: Живая вода / Living Water and Мёртвая вода / Dead Water. Starter affinity remains separate from node region.
 - Nodes are linked by prerequisites: players cannot unlock an arbitrary character immediately. The graph can branch or converge rather than being a strictly linear progression.
 - The two routes should reinforce the folkloric antagonisms and relationships in the roster (e.g., keeper of the home vs keeper of the forest), without automatically implying good vs evil.
 - Unlocks belong to each player, not to the room. Support persistent user profiles and validate available character choices and unlock requirements against individual progress.
 
-Future technical/design tasks:
-- [ ] Design the actual graph, character nodes, prerequisites, and point costs; get user approval.
-- [x] Keep Домовой and Леший as the two starting unlocked characters on the trunk.
-- [ ] Confirm reward affinity for both starters, define the remaining roster and rules for branching/converging prerequisite paths.
-- [ ] Decide profile identity/authentication and lightweight durable storage, keeping the initial preference for Vercel-native infrastructure in mind.
-- [ ] Implement independent crown/root balances and unlocked-character sets.
-- [ ] Credit each eligible completed match exactly once on the server (avoid duplicate rewards on reconnect/retry).
-- [ ] Define eligibility for draws, resignations, abandoned games, local matches, and repeated rematches.
-- [ ] Enforce prerequisites and ownership server-side when unlocking or selecting characters.
-- [x] Build the expandable visual crown/roots graph; show locked and unlocked nodes and prerequisite connections.
-- [ ] After approving progression rules, show reachable nodes, available points and exact unmet requirements.
-- [ ] Test persistence, concurrent updates, and progression across devices.
-
-New powers and balance can be iterated in the playtest roster; durable progression remains deferred.
+Implementation and follow-up:
+- [x] Domovoi and Leshy as starting nodes, assigned Living and Dead Water respectively.
+- [x] Nickname-based persistent profiles in existing Vercel Blob store, individual water balances and unlocks.
+- [x] Server-side prerequisites, branch costs, unlocked-only selection and idempotent match credit.
+- [x] Graph layout, locked/unlocked states, hover details, cost and unmet prerequisites.
+- [x] Unit/integration tests for persistence, concurrent writes, reward idempotency and room-to-room progression; production profile-creation and tree smoke test.
+- [ ] Playtest real progression across devices and longer rematch sessions; monitor Hobby Blob usage.
+- [ ] Add more tiers, branching/converging prerequisites, and more patrons after their mechanics and art are agreed.
+- [ ] Decide whether to refine reward eligibility for very early resignations and whether to add draws.

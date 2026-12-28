@@ -41,3 +41,17 @@ Nickname is the profile identity; trim/collapse whitespace, normalize NFC and ig
 - Host/join by code and nickname → lobby choice → everyone ready → 3-second countdown → placement → game → results and rematch vote → choice again. Room expiry is 24h. Profiles do not expire.
 - Test rule changes and UI models separately, then full `npm test` and `npm run build`. Check actual browser layout and interaction at desktop and narrow widths where possible, and confirm GitHub/Vercel deployment. Use a guarded non-force update to main only after tests pass.
 - Future: balance progression/prerequisite costs; expand the mythological roster and tree; achievements and profile statistics; improve accessibility and art as needed. No automatic gameplay changes merely for novelty: preserve tactical interactions; consider tile effects and alternative victory conditions only after explicit design agreement. 
+
+## Decision log — changes that must not regress
+
+| Milestone | Decision / supersedes |
+|---|---|
+| Base prototype | Use 19 hexes, alternating free placement, random starter, neutral buildings, one-level ascent and confirmed height-based victory. Preserve move/build interaction and route denial. |
+| First powers | Separate creature catalog from power behaviors; one power per patron, independently configurable uses. Оберег and Бурелом both temporarily block movement **and** construction. |
+| Art direction | Original calm autumn forest and Slavic-inspired woodcut-like board-game aesthetic (Belarusian/Polesian folklore foundation). Wooden abstract dolls, not round tokens; finished house followed by burnt ruin. |
+| Board refinement | Own tablet at **bottom**, opponents at top. Single illustrated board with textured material plaques. Static irregular charcoal replaces gold glow or marching animation. Fullscreen settings popup, no administrative bars. |
+| Multiplayer and draft turns | 2–4 players, four dolls total; shared charcoal in 3p, no player elimination merely for temporary possession. Explicit end-turn with stepwise undo replaces immediate commit; provisional win confirmed through End Turn. |
+| Mushrooms | Both grant tile effects until consumed; may plant under a standing pawn. Fly agaric control: opposing player in 2p, planter alone in 3–4p. |
+| v0.7.0 | Controls move from tablet to active doll. Placement banner uses player name + action, not regular turn wording. Shared/possessed dolls cannot win by elevation. Singular patron identities. |
+| v0.7.0 progression | Replace old preview/all-unlocked online roster with persistent nicknames, two starters, graph prerequisites and water. Win grants affinity water; losing grants nothing (supersedes initial win/crown, loss/roots concept). Domovoi life, Leshy death. One water per initial unlock. No registration or external DB. 3–4p may repeat patrons; local practice all unlocked, no rewards. |
+| v0.7.1 visual follow-up | Real tapered branches, decorative autumn leaves and branching roots from graph geometry; grey opaque medallions for locked portraits, name-only hover. No literal tree backdrop. |
