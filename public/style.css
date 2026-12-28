@@ -84,20 +84,28 @@ footer{display:flex;justify-content:space-between;color:var(--muted);border-top:
 .tile.selectable{cursor:grab;touch-action:none}.tile.selectable:active{cursor:grabbing}
 .tile.placeable::before{background:#8f815f}.tile.placeable .tile-surface{background:#faf2db3b}
 .tile.selectable .tile-surface{background:#b5b58c2e}
-/* Charcoal marching marks: high contrast without magical light or a
-   bright tile wash. The coarse irregular contour feels drawn onto paper. */
+/* Dry-charcoal stamps. Their alpha contains irregular thickness, rubbed
+   edges, tiny transparent pores and pressure variations. A soft moving
+   darkening travels over the actual grain rather than forming sharp dashes. */
 @property --charcoal-phase{syntax:"<angle>";initial-value:0deg;inherits:false}
-@keyframes charcoal-march{from{--charcoal-phase:0deg}to{--charcoal-phase:24deg}}
+@keyframes charcoal-march{from{--charcoal-phase:0deg}to{--charcoal-phase:30deg}}
+.tile.actionable-pawn::after,.power-slot.playable::after{
+  content:"";position:absolute;pointer-events:none;
+  background:repeating-conic-gradient(from var(--charcoal-phase),#28221e 0deg 14deg,#28221eda 17deg,#28221e55 23deg,#28221e 30deg);
+  -webkit-mask:var(--charcoal-stamp) center/100% 100% no-repeat;
+  mask:var(--charcoal-stamp) center/100% 100% no-repeat;
+  mask-mode:alpha;
+  animation:charcoal-march 1.05s linear infinite;
+}
 .tile.actionable-pawn::after{
-  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
-  background:repeating-conic-gradient(from var(--charcoal-phase),#2f2925 0deg 10deg,#655648 10deg 14deg,transparent 14deg 24deg);
-  clip-path:polygon(evenodd,50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%,50% 0%,50% 5%,69% 14%,94% 28%,96% 44%,94% 72%,73% 84%,50% 95%,28% 84%,5% 72%,4% 46%,6% 28%,27% 16%,50% 5%);
-  animation:charcoal-march .9s linear infinite;
+  inset:0;z-index:2;--charcoal-stamp:url('/assets/charcoal-hex.webp');
 }
 .tile.actionable-pawn:not(.selected):not(.moving-figure) .tile-surface{background:#fcf5e926}
-.tile.actionable-pawn.selected::after{background:#352d27;animation:none}
-.tile.actionable-pawn.dragging-source::after{visibility:hidden;animation:none}
-@media(prefers-reduced-motion:reduce){.tile.actionable-pawn::after{animation:none}}
+.tile.actionable-pawn.selected::after,.power-slot.token-selected::after{background:#28221e;animation:none}
+.tile.actionable-pawn.dragging-source::after,.power-slot.dragging-source::after{visibility:hidden;animation:none}
+@media(prefers-reduced-motion:reduce){
+  .tile.actionable-pawn::after,.power-slot.playable::after{animation:none;background:#28221e}
+}
 
 .tile.legal::before,.tile.drag-legal::before{background:#4c7049}
 .tile.legal .tile-surface,.tile.drag-legal .tile-surface{background:#a4bd8273}
@@ -382,21 +390,13 @@ body:has(.board-first-game) footer{padding:10px 0}
 .power-piece img{width:100%;height:100%;min-width:0;min-height:0;max-height:100%;object-fit:contain;filter:drop-shadow(0 1px 1px #51341c55)}
 .power-slot.playable{cursor:grab;touch-action:none;border-color:#574732}
 .power-slot.playable::after{
-  content:"";position:absolute;inset:-5px;z-index:3;pointer-events:none;
-  background:repeating-conic-gradient(from var(--charcoal-phase),#292420 0deg 13deg,#655648 13deg 17deg,transparent 17deg 24deg);
-  border-radius:47% 53% 49% 51% / 51% 48% 52% 49%;
-  /* A broken, imperfect charcoal ring, not a halo. */
-  mask:radial-gradient(ellipse,transparent 55%,#000 56% 73%,transparent 74%);
-  animation:charcoal-march .9s linear infinite;
+  inset:-5px;z-index:3;--charcoal-stamp:url('/assets/charcoal-ring.webp');
 }
 .power-slot.playable:active{cursor:grabbing}
 .power-slot.token-selected{border-color:#352d27;background:#88765530}
-.power-slot.token-selected::after{background:#342c27;animation:none}
 .power-slot.playable:hover .power-piece{transform:translateY(-1px)}
 .power-slot.dragging-source .power-piece{visibility:hidden}
-.power-slot.dragging-source::after{visibility:hidden;animation:none}
 .token-count{z-index:4;position:absolute;bottom:-1px;right:-2px;min-width:17px;padding:2px 3px;border-radius:7px;background:#f2ddaa;border:1px solid #99752b;font:bold 10px/1 Arial,sans-serif}
-@media(prefers-reduced-motion:reduce){.power-slot.playable::after{animation:none}}
 .tile .action-marker{display:flex;justify-content:center;align-items:center}
 .tile .token-target-marker{width:clamp(17px,29%,36px);height:clamp(17px,29%,36px);top:12%;filter:drop-shadow(0 1px 1px #81542e55)}
 .tile .token-target-marker img{max-width:100%;max-height:100%;object-fit:contain}

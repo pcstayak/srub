@@ -1,7 +1,11 @@
-# Srub / Сруб — v0.6.9
+# Srub / Сруб — v0.6.10
 
 An original, small Russian/English 1v1 strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The base mechanics are unchanged; v0.6 revises Оберег and adds a full room lifecycle.
+
+## Dry-charcoal readiness (v0.6.10)
+
+Playable pawn cells and ability reserve tokens use original irregular alpha stamps with variable stroke widths, dark grain, worn patches and transparent paper pores. The shared animation moves a soft pressure wave across the stamp rather than drawing ruler-straight dash segments. Selection and reduced-motion states retain a static textured outline. The source generator is `scripts/render-charcoal.mjs`; both web-ready masks are committed, so no rendering dependency is needed at runtime. No gameplay or layout changes.
 
 ## Unified illustrated clearing and charcoal readiness (v0.6.9)
 
