@@ -1,6 +1,6 @@
 # Srub / Сруб — project roadmap
 
-## Current baseline (v0.6.1)
+## Current baseline (v0.6.2)
 - [x] 19 hexes, free alternating placement, random first player, direct move/build, immediate height victory, ruined-house blockers.
 - [x] Russian interface, drag-and-drop, room code, remote state synchronization.
 - [x] Approve and implement powers: Домовой — Оберег; Леший — Бурелом (temporary, blocks movement and construction). Both currently have two uses each. Usage limits live on individual power definitions, not in a global rule. Each creature has exactly one power; the separate catalog/module assignment is configurable.
@@ -16,6 +16,8 @@
 - [ ] Play-test art legibility and balance; add dedicated folklore character portraits after the board style is accepted.
 
 - [x] v0.6.1: renamed to Srub / Сруб; independent Russian and English language selection across all screens.
+
+- [x] v0.6.2: production placement conflict fix; use metadata ETag before consistent body read and safely retry CAS conflicts.
 
 ## Future milestone: Древо персонажей — крона и корни
 **Status: preview entry point and starter arsenal implemented in v0.6; persistent profiles, rewards and graph unlocks remain deferred pending design approval.**
