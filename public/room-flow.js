@@ -2,7 +2,7 @@
 // and shared with the local practice mode. Progression can supply individual arsenals later.
 import {CREATURES} from './creatures/catalog.js';
 import {ALL_CHARACTER_IDS} from './creatures/progression.js';
-import {newGame,applyPlacement,applyMove,applyBuild,applyPower,applyResignation,commitTurn,finishMove} from './rules.js';
+import {newGame,applyPlacement,applyMoveSequence,applyBuild,applyPower,applyResignation,commitTurn,finishMove} from './rules.js';
 export const COUNTDOWN_MS=3000;
 const player=(name,profile)=>({name,god:null,unlocked:[...(profile?.unlocked??ALL_CHARACTER_IDS)],...(profile?{profileId:profile.id,water:{...profile.water}}:{}),ready:false,rematch:false});
 export function applyProfile(flow,seat,profile){
@@ -78,13 +78,19 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
   }
   if(next.phase!=='game')throw Error('Партия ещё не началась или завершена.');
   const was=next.game;
-  const draftAction=['move','build','power','finishMove'].includes(op);
+  const draftAction=['build','power','finishMove'].includes(op);
   if(was.manualCommit&&draftAction){
     if(was.turn!==seat)throw Error('Сейчас ход соперника.');
     (next.history??=[]).push({game:structuredClone(was),stats:structuredClone(next.stats)});
   }
   if(op==='place')next.game=applyPlacement(was,seat,data.target);
-  else if(op==='move'){next.game=applyMove(was,seat,data.figure,data.move);next.stats[seat].moves++;}
+  else if(op==='move'){
+    const steps=applyMoveSequence(was,seat,data.figure,data.move,data.steps);
+    for(const step of steps){
+      if(was.manualCommit)(next.history??=[]).push({game:structuredClone(next.game),stats:structuredClone(next.stats)});
+      next.game=step;next.stats[seat].moves++;
+    }
+  }
   else if(op==='build'){
     next.game=applyBuild(was,seat,data.target,data.powerId??null);
     next.stats[seat].builds++;

@@ -1,10 +1,11 @@
 # Srub / Сруб — project roadmap
 
-## Current baseline (v0.7.2)
+## Current baseline (v0.7.3)
 - [x] Four additional modular powers and illustrated character cards/avatars.
 - [x] 2–4 player rooms, variable pawn distribution and shared charcoal pawn.
 - [x] Live draft actions, stepwise undo and explicit commit, with controls beside the acting pawn.
 - [x] Placement-specific two-line announcements and planter-only fly agaric control in multiplayer.
+- [x] Opponent-name turn banners, supported-device turn vibration, full multi-step movement range with one-tap paths and stepwise undo.
 - [x] Per-pawn status, instant hover/touch hold, compact opponent plaques, center announcements.
 - [x] Persistent nickname profiles; crown/root water earned by winning and prerequisite-gated unlocks.
 - [x] Extra-action tokens, one-round mushroom lifetime, distinct wolf/giant targets, default host-controlled roster override, and remote move animations.

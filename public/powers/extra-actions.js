@@ -1,6 +1,6 @@
 export const wolfStride={id:'wolfStride',name:'Волчий шаг',icon:'↟',maxUses:null,maxMoves:2,
 description:'За ход можно сделать до двух переходов одним духом, не возвращаясь на уже посещённую клетку, затем построить один раз.',
-instructions:'После первого перехода можно пройти ещё раз или перейти к строительству.',
+instructions:'Выберите любую доступную клетку в одном или двух шагах. Можно также пройти по одному шагу и перейти к строительству после первого.',
 modifyMoves({state,moves}){return moves.filter(id=>!state.pendingMove?.path?.includes(id));},
 actionLabel:'Второй переход',lastAction:'сделал(а) второй переход'};
 export const giantCraft={id:'giantCraft',name:'Исполинская сила',icon:'⚒',maxUses:null,maxBuilds:2,

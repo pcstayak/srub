@@ -13,7 +13,7 @@ import {playerOrder,matchPerspective} from './ui/player-perspective.js';
 import {createBoardFocus} from './ui/board-focus.js';
 import {createHoverCard} from './ui/hover-card.js';
 import {pawnEffectsAt,playerEffectsAt,pawnUnavailable} from './ui/pawn-status.js';
-import {announcementSnapshot,announcementEvents,placementAnnouncement,createAnnouncements} from './ui/match-announcements.js';
+import {announcementSnapshot,announcementEvents,placementAnnouncement,turnAnnouncement,turnHaptic,createAnnouncements} from './ui/match-announcements.js';
 import {pawnTurnControlModel} from './ui/pawn-turn-controls.js';
 import {characterCard} from './ui/character-card.js';
 import {renderCharacterTree,graphHasCharacter,waterBalance} from './ui/character-tree.js';
@@ -70,15 +70,15 @@ const announcements=createAnnouncements(matchRoot,document,event=>{
   if(event.kind==='placement')return placementAnnouncement(event,room?.players[event.seat]?.name??'',local||event.seat===session?.seat,t);
   if(event.kind==='skipped')return !local&&event.seat===session?.seat?t('Ваш ход пропущен'):(room?.players[event.seat]?.name??'')+t(' — пропуск хода');
   if(event.kind==='eliminated')return !local&&event.seat===session?.seat?t('Вы выбыли'):(room?.players[event.seat]?.name??'')+t(' — выбыл(а)');
-  if(local)return (room?.players[event.seat]?.name??'')+t(event.kind==='result'?' — победа!':' — ход');
-  const mine=session?.seat===event.seat;
-  return t(event.kind==='result'?(mine?'Вы победили':'Вы проиграли'):(mine?'Ваш ход':'Ход соперника'));
+  const name=room?.players[event.seat]?.name??'',mine=!local&&session?.seat===event.seat;
+  if(event.kind==='turn')return turnAnnouncement(name,mine,t);
+  return local?name+t(' — победа!'):t(mine?'Вы победили':'Вы проиграли');
 });
 function syncAnnouncements(){
   const snapshot=announcementSnapshot(room,epoch),events=announcementEvents(announcementState,snapshot);
   announcementState=snapshot;
   if(!snapshot||!['game','results'].includes(snapshot.phase))announcements.clear();
-  else announcements.show(events);
+  else {if(!local)turnHaptic(events,session?.seat);announcements.show(events);}
 }
 function storeSession(){try{if(session)localStorage.setItem(SESSION_KEY,JSON.stringify(session));else localStorage.removeItem(SESSION_KEY);}catch{}}
 function displayOrder(){return playerOrder(local?0:session?.seat,room?.capacity??2);}
@@ -287,7 +287,7 @@ async function submit(op,data={},actingSeat=null){
   // Commit the drop visually before removing its drag ghost. The server still
   // owns the real state, revision, turn and victory; inputs stay locked meanwhile.
   const seat=actingSeat??(local?state?.turn:session?.seat);
-  movePreview=op==='move'?createMovePreview(state,seat,data.figure,data.move,revision):op==='build'?createBuildPreview(state,seat,data.target,data.powerId??null,revision):op==='power'?createPowerPreview(state,seat,data.figure,data.target,data.powerId,revision):null;
+  movePreview=op==='move'?createMovePreview(state,seat,data.figure,data.move,revision,data.steps):op==='build'?createBuildPreview(state,seat,data.target,data.powerId??null,revision):op==='power'?createPowerPreview(state,seat,data.figure,data.target,data.powerId,revision):null;
   tokenHint=op==='power'&&data.powerId&&selectedToken?.powerId===data.powerId?{...selectedToken}:null;
   selectedToken=null;pending=true;error='';clearTimeout(timer);render();
   if(local){
@@ -520,7 +520,7 @@ function optionName(action,c){
   if(action.op==='power')return t(POWERS[action.powerId].actionLabel);
   if(action.op==='build')return t(constructionLabel(c));
   if(action.winning)return t('Вселиться — победа');
-  return t(action.op==='place'?'Поставить духа':'Можно перейти');
+  return t(action.op==='place'?'Поставить духа':action.data.steps?.length>1?'Можно перейти за два шага':'Можно перейти');
 }
 function towerHTML(c){
   if(!c.height)return '';
@@ -539,7 +539,7 @@ function tileHTML(id,c,ours,model,lastMarkers,displayState,actionableTiles){
   const justMoved=ours&&displayState.pendingMove?.move===id;
   const classes=['tile',c.roof?'roofed':'',selectable?'selectable':'',actionable?'actionable-pawn':'',immobile?'immobile':'',canPlace?'placeable':'',canMove?'legal':'',canBuild?'buildable':'',win?'winning':'',selected?'selected':'',justMoved?'moving-figure':'',built?'last-build':'',effect?'effect-'+effect.kind:'',powerOnly?'power-target':''].filter(Boolean).join(' ');
   const label=[t(buildingLabel(c)),g?t(g.name):'',owner&&owner.seat!==neutralSeat(displayState)?state.players[owner.seat]?.name:'',selectable?(immobile?t('Дух не может перейти'):t('Выбрать духа')):'',...options.map(a=>optionName(a,c)),...effectList.map(e=>t(e.label)),built?t('Последнее действие строительства'):''].filter(Boolean).join(', ');
-  const markerFor=a=>a.op==='move'?(a.winning?'★':'•'):a.op==='place'?'◦':a.powerId?powerArt(a.powerId):`<img class="build-target-icon" src="${constructionArt(a.kind)}" alt="" draggable="false">`;
+  const markerFor=a=>a.op==='move'?(a.winning?'★':a.data.steps?.length>1?'••':'•'):a.op==='place'?'◦':a.powerId?powerArt(a.powerId):`<img class="build-target-icon" src="${constructionArt(a.kind)}" alt="" draggable="false">`;
   const marker=options.length?`<span aria-hidden="true" class="action-marker ${canMove?'move-marker-v3':''} ${powerOnly?'token-target-marker':canBuild?'build-target-marker':''}">${options.map(markerFor).join('')}</span>`:'';
   return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''}><span class="tile-surface"></span>${towerHTML(c)}${effectList.some(e=>e.kind==='windfall')?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color} ${pawnUnavailable(displayState,owner.seat,owner.figure)&&!(ours&&controlled)?'unavailable':''}"><img src="${pawnArtwork(state,owner.seat)}" alt="" draggable="false">${seatBadge(state,owner.seat)}<span class="pawn-effects">${statusBadges(pawnEffectsAt(displayState,owner.seat,owner.figure))}</span></span>`:''}${marker}${effectList.some(e=>e.kind==='ward')?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${effectList.filter(e=>['boletus','amanita'].includes(e.kind)).map(e=>`<img class="effect-emblem mushroom" src="${ART.effect[e.kind]}" alt="${esc(t(e.label))}" draggable="false">`).join('')}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
 }

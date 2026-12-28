@@ -3,6 +3,8 @@
 export const LOCALES=Object.freeze(['ru','en']);
 export const LOCALE_KEY='srub-language';
 export const EN=Object.freeze({
+  'Ход: ':'Turn: ',
+  'Можно перейти за два шага':'Legal two-step move',
   'Режим разработчика':'Developer mode',
   'Разрешить всех персонажей':'Allow all characters',
   'Не меняет открытых персонажей профиля.':'Does not change permanent profile unlocks.',
@@ -66,7 +68,7 @@ export const EN=Object.freeze({
 "Наводят морок на путников.":"Bewitch travelers.",
 "Волчий шаг":"Wolf stride",
 "За ход можно сделать до двух переходов одним духом, не возвращаясь на уже посещённую клетку, затем построить один раз.":"Move the same spirit up to twice without revisiting a tile, then build once.",
-"После первого перехода можно пройти ещё раз или перейти к строительству.":"After the first move, move again or proceed to building.",
+"Выберите любую доступную клетку в одном или двух шагах. Можно также пройти по одному шагу и перейти к строительству после первого.":"Choose any reachable tile one or two steps away. You can also move one step at a time and proceed to building after the first.",
 "Второй переход":"Second move",
 "сделал(а) второй переход":"made a second move",
 "Исполинская сила":"Giant strength",

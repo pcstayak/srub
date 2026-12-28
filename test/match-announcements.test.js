@@ -31,3 +31,25 @@ test('setup announces the active player and a separate placement instruction, in
  assert.deepEqual(placementAnnouncement(shared,'Stan',false,s=>translate('ru',s)),{title:'Stan',subtitle:'Ставит угольного духа'});
  assert.deepEqual(announcementEvents({...a,placementCount:3},game()),[{kind:'turn',seat:0}]);
 });
+
+test('regular enemy turn banner names the active player in both languages',async()=>{
+ const {turnAnnouncement}=await import('../public/ui/match-announcements.js');
+ for(const [locale,own,enemy] of [['en','Your turn','Turn: Kai'],['ru','Ваш ход','Ход: Kai']]){
+  const t=s=>translate(locale,s);
+  assert.equal(turnAnnouncement('Kai',true,t),own);
+  assert.equal(turnAnnouncement('Kai',false,t),enemy);
+ }
+});
+test('haptic only fires once for an actual own turn or placement; unsupported device is safe',async()=>{
+ const {turnHaptic}=await import('../public/ui/match-announcements.js');
+ const pulses=[],device={vibrate(ms){pulses.push(ms);return true;}};
+ const a=game(1,2),b=game(0,3);
+ assert.equal(turnHaptic(announcementEvents(a,b),0,device),true);
+ assert.equal(turnHaptic(announcementEvents(b,b),0,device),false);
+ assert.equal(turnHaptic(announcementEvents(b,game(1,4)),0,device),false);
+ assert.equal(turnHaptic([{kind:'result',seat:0},{kind:'skipped',seat:0}],0,device),false);
+ assert.equal(turnHaptic([{kind:'placement',seat:0}],0,device),true);
+ assert.deepEqual(pulses,[45,45]);
+ assert.equal(turnHaptic([{kind:'turn',seat:0}],0,{}),false);
+ assert.equal(turnHaptic([{kind:'turn',seat:0}],0,{vibrate(){throw Error('not supported');}}),false);
+});

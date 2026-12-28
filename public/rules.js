@@ -50,8 +50,9 @@ export function isWinningMove(state,seat,figure,dest){
   // A patron wins by elevating its own doll, never the shared or a borrowed doll.
   return Boolean(pawn?.seat===seat&&from&&state.board[from].height===2&&state.board[dest]?.height===3&&movesRaw(state,seat,figure).includes(dest));
 }
+function remainingMoves(state,seat){return (powerInfo(state,seat)?.power.maxMoves??1)-(state.pendingMove?.path?.length?state.pendingMove.path.length-1:0);}
 export function legalMoves(state,seat=state.turn,figure=0){
-  if(state.status!=='playing'||state.phase!=='move'||state.turn!==seat||state.pendingMove&&state.pendingMove.figure!==figure)return [];
+  if(state.status!=='playing'||state.phase!=='move'||state.turn!==seat||state.pendingMove&&state.pendingMove.figure!==figure||remainingMoves(state,seat)<=0)return [];
   const pawn=pawnRef(state,seat,figure);if(!pawn)return [];
   return movesRaw(state,seat,figure).filter(dest=>{
     if(isWinningMove(state,seat,figure,dest))return true;
@@ -59,14 +60,35 @@ export function legalMoves(state,seat=state.turn,figure=0){
     projected.positions[pawn.seat][pawn.figure]=dest;consumeMushroom(projected,pawn,dest,seat);
     projected.pendingMove={...state.pendingMove,figure,pawnSeat:pawn.seat,pawnFigure:pawn.figure,from:state.pendingMove?.from??pawn.id,move:dest,path:[...(state.pendingMove?.path??[pawn.id]),dest]};
     if(availableBuilds(projected,seat,dest,null,pawn).length)return true;
-    return !state.pendingMove&&(powerInfo(state,seat).power.maxMoves??1)>1&&movesRaw(projected,seat,figure).some(d=>isWinningMove(projected,seat,figure,d)||availableBuilds(projected,seat,d,dest,pawn).length>0);
+    // Re-evaluate the actual next step, including a mushroom consumed on it.
+    return remainingMoves(projected,seat)>0&&legalMoves(projected,seat,figure).length>0;
   });
+}
+// Breadth-first search through actual legal single-step states. Prefer a
+// direct step whenever one is available, then the first shortest route in
+// the stable hex direction order. Different paths can still be chosen by
+// moving one step at a time, e.g. to consume or avoid a mushroom.
+export function legalMoveRoutes(state,seat=state.turn,figure=0){
+  const first=legalMoves(state,seat,figure);
+  const routes=new Map(first.map(target=>[target,{target,steps:[target],winning:isWinningMove(state,seat,figure,target)}]));
+  if(remainingMoves(state,seat)<=1)return [...routes.values()];
+  const queue=first.map(target=>({state:applyMove(state,seat,figure,target),steps:[target]}));
+  for(let i=0;i<queue.length;i++){
+    const entry=queue[i];
+    for(const target of legalMoves(entry.state,seat,figure)){
+      const steps=[...entry.steps,target],winning=isWinningMove(entry.state,seat,figure,target);
+      if(!routes.has(target))routes.set(target,{target,steps,winning});
+      const next=applyMove(entry.state,seat,figure,target);
+      if(next.status==='playing'&&next.phase==='move')queue.push({state:next,steps});
+    }
+  }
+  return [...routes.values()];
 }
 export function moveBlockReason(state,seat,figure,dest){
   if(state.status!=='playing'||state.phase!=='move'||state.turn!==seat)return 'Сейчас нельзя перемещать духа.';
   const pawn=pawnRef(state,seat,figure),from=pawn?.id;
   if(!from)return 'Сначала выберите своего духа.';
-  if(legalMoves(state,seat,figure).includes(dest))return null;
+  if(legalMoveRoutes(state,seat,figure).some(route=>route.target===dest))return null;
   const block=baseMoveBlock(state,seat,from,dest,pawn);
   if(block==='climb'&&state.board[dest]?.height===3)return 'В готовую избу можно вселиться только со второго яруса соседнего сруба.';
   const messages={'not-adjacent':'Перейти можно только на соседнюю клетку.',ruin:'Руины недоступны для перехода.',occupied:'На этой клетке уже стоит дух.',effect:'Клетка временно закрыта способностью.',climb:'Подниматься можно только на один ярус за ход.'};
@@ -151,6 +173,18 @@ export function applyMove(state,seat,figure,move){
     }
   }
   return next;
+}
+// One request can execute multiple legal steps, but the room keeps each
+// snapshot so Undo, stats, effects and remote animation remain step-based.
+export function applyMoveSequence(state,seat,figure,destination,steps=undefined){
+  if(steps===undefined)steps=[destination];
+  if(!Array.isArray(steps)||steps.length<1||steps.length>remainingMoves(state,seat)||steps.at(-1)!==destination||steps.some(id=>typeof id!=='string'))throw Error('Недопустимый переход.');
+  const snapshots=[];
+  for(const target of steps){
+    state=applyMove(state,seat,figure,target);
+    snapshots.push(state);
+  }
+  return snapshots;
 }
 export function applyBuild(state,seat,target,powerId=null){
   if(state.status!=='playing'||state.phase!=='build'||state.turn!==seat)throw Error('Сейчас нельзя строить.');

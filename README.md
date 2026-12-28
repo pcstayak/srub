@@ -1,9 +1,9 @@
-# Srub / Сруб — v0.7.2
+# Srub / Сруб — v0.7.3
 
 An original, small Russian/English 2–4 player strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The current rules, design decisions and outstanding plans are recorded in [DESIGN.md](DESIGN.md) and [ROADMAP.md](ROADMAP.md).
 
-## Current rules and interface (v0.7.2)
+## Current rules and interface (v0.7.3)
 
 - Four pawns on the original 19 hexes: two each in 1v1, one each plus a shared charcoal pawn for three players, one each for four players. The starting player places the charcoal pawn last; the current controller uses their own patron power. Only a player’s own doll may win by climbing from level 2 to level 3; the shared and possessed dolls must complete an ordinary turn.
 - Six singular patrons exist. Домовой / Оберег, Леший / Бурелом, Волколак / Волчий шаг (up to two movements with the same pawn without revisiting a tile), Волат / Исполинская сила (up to two builds with the same pawn on different tiles), Знахарка / Боровик, Ведьма / Мухомор. Online profiles begin with Домовой and Леший; permanent unlocks remain in the tree. For playtesting, all six are selectable by default; the host can turn off Developer mode → Allow all characters. Local practice has all six. The last two have two mushroom tokens each, expiring at the start of the planter’s next turn if unconsumed. Occupied tiles may consume them immediately.
@@ -16,6 +16,8 @@ The approved baseline uses a compact 19-hex board, alternating free placement, a
 No new storage provider or credentials are required. Profile objects use the separate `srub-profiles-v1/` namespace without room TTL; no login or password means anyone who knows a nickname can use its profile. Use private, distinct nicknames. Polling now runs at 650 ms during other players' turns and 3 s during your own. This improves responsiveness but can increase Vercel Blob read usage; monitor Hobby quotas.
 
 All reserve tokens are additional actions before movement, between movement and construction, or after construction before End Turn. Mandatory movement and building still apply. Token use is separately recorded and reversible. Observers see a short lift–slide–settle animation for remote doll moves and undos, with coalesced steps following the recorded route. Buildings appear immediately; the acting player sees changes directly.
+
+Opponent turn banners name the active player. On supported devices, the online player receives one short vibration when their turn or placement begins. Selecting a multi-move doll shows all reachable destinations (double dots indicate two-step paths); click or drag directly to one. The shortest legal route is chosen with a stable direction-order tie break. Undo and movement counts remain stepwise; alternate routes can be taken manually.
 
 The sections below document earlier versions and are retained as release history.
 

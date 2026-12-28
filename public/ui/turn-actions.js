@@ -1,7 +1,7 @@
 // Presentation-only legal-action model. Each option carries the existing,
 // authoritative room operation and payload. A reserve token filters the
 // action list; without one, placement/movement/construction remain default.
-import {legalPlacements,legalMoves,legalBuilds,legalPowerActions,isWinningMove} from '../rules.js';
+import {legalPlacements,legalMoveRoutes,legalBuilds,legalPowerActions} from '../rules.js';
 import {playablePowerTargets} from './power-tray.js';
 
 export function turnActions(state,canAct,figure=null,buildActions){
@@ -9,8 +9,8 @@ export function turnActions(state,canAct,figure=null,buildActions){
   if(state.phase==='placement'){
     return legalPlacements(state).map(target=>({group:'place',target,op:'place',data:{target}}));
   }
-  const core=state.phase==='move'&&figure!==null?legalMoves(state,state.turn,figure).map(target=>({
-    group:'move',target,op:'move',winning:isWinningMove(state,state.turn,figure,target),data:{figure,move:target}
+  const core=state.phase==='move'&&figure!==null?legalMoveRoutes(state,state.turn,figure).map(({target,steps,winning})=>({
+    group:'move',target,op:'move',winning,data:{figure,move:target,...(steps.length>1?{steps}:{})}
   })):state.phase==='build'?(buildActions??legalBuilds(state)).map(action=>({
     group:'build',target:action.target,op:'build',kind:action.kind,powerId:null,data:{target:action.target,powerId:null}
   })):[];

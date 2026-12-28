@@ -19,6 +19,15 @@ export function announcementEvents(prev,next){
 export function placementAnnouncement(event,name,acting,translate){
   return {title:name,subtitle:translate(event.shared?(acting?'Поставьте угольного духа':'Ставит угольного духа'):(acting?'Поставьте своего духа':'Ставит духа'))};
 }
+export function turnAnnouncement(name,mine,translate){
+  return mine?translate('Ваш ход'):translate('Ход: ')+name;
+}
+// Haptic feedback follows authoritative turn transitions only, not re-renders,
+// repeated polls, intermediate actions or the result. Unsupported devices no-op.
+export function turnHaptic(events,viewerSeat,device=globalThis.navigator){
+  if(viewerSeat==null||!events.some(e=>(e.kind==='turn'||e.kind==='placement')&&e.seat===viewerSeat)||typeof device?.vibrate!=='function')return false;
+  try{return device.vibrate(45);}catch{return false;}
+}
 export function createAnnouncements(root,doc,textFor){
   let node=null,timer=null,queue=[];
   function clear(){clearTimeout(timer);timer=null;queue=[];node?.remove();node=null;}
