@@ -307,8 +307,8 @@ button.tree-node:focus-visible{outline:2px solid var(--moss);outline-offset:1px}
  .tree-panel{padding:12px 10px}.tree-region h3{font-size:22px}
 }
 
-/* Carved trays share the board edges. Art is a single scalable, empty
-   hand-illustrated frame; all names, pawns, wells and counters are live UI. */
+/* Birch-bark tablets share the board edges. The artwork is one peeled
+   inner-bark sheet; names, pieces, reserve positions and counts are live UI. */
 .game.board-first-game{width:min(100%,clamp(350px,calc(100dvh - 323px),755px));max-width:none;margin-inline:auto;padding:11px 0 16px}
 body:has(.board-first-game) .topbar{height:64px}
 body:has(.board-first-game) footer{padding:10px 0}
@@ -325,9 +325,9 @@ body:has(.board-first-game) footer{padding:10px 0}
 .match-player{position:relative;isolation:isolate;z-index:2;display:flex;align-items:center;gap:9px;padding:8px clamp(30px,9%,70px);min-height:72px;min-width:0;background:url('/assets/player-tray.webp') center/100% 100% no-repeat}
 .match-player.tray-top{margin-bottom:-3px}
 .match-player.tray-bottom{margin-top:-3px}
-.match-avatar{height:49px;width:49px;flex:none;display:grid;place-items:center;background:radial-gradient(ellipse,#d7c1a1,#af987b);border:1px solid #80684e;border-radius:21px;box-shadow:inset 0 2px 4px #5b402b4f;padding:3px;cursor:help}
+.match-avatar{height:49px;width:49px;flex:none;display:grid;place-items:center;background:#aa895e18;border:1px solid #896e4a9e;border-radius:21px;box-shadow:inset 0 1px 2px #5b402b24;padding:3px;cursor:help}
 .match-avatar img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 1px #4b352d66)}
-.match-avatar:hover{background:radial-gradient(ellipse,#ebd5ac,#b29a7b)}
+.match-avatar:hover{background:#efcf9347}
 .match-identity{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
 .match-identity b{font-size:17px;font-weight:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#4e392a;display:flex;align-items:center;gap:6px}
 .match-identity small{font:11px Arial,sans-serif;color:#695644;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -338,7 +338,7 @@ body:has(.board-first-game) footer{padding:10px 0}
 .placement-pips i{width:8px;height:8px;border-radius:50%;border:1px solid #977b57;background:transparent}
 .placement-pips .placed{background:#93652c;border-color:#93652c}
 .token-reserve{display:flex;flex:none;align-items:center;gap:7px;max-width:60%;min-width:0}
-.power-slot{position:relative;display:grid;place-items:center;isolation:isolate;flex:none;width:49px;height:49px;border-radius:50%;border:1.4px solid #8f7455;background:radial-gradient(ellipse at 50% 58%,#ccbaa1,#a99074);box-shadow:inset 0 2px 4px #5d3d2970,0 1px 0 #f1dfbd7a;padding:3px;color:#66411d;cursor:default}
+.power-slot{position:relative;display:grid;place-items:center;isolation:isolate;flex:none;width:49px;height:49px;border-radius:50%;border:1.4px solid #8f7455;background:#b392683b;box-shadow:inset 0 1px 2px #5d3d292e,0 1px 0 #f1dfbd62;padding:3px;color:#66411d;cursor:default}
 .power-slot.filled{cursor:help}
 .power-piece{position:relative;z-index:1;width:100%;height:100%;display:grid;place-items:center;font-size:27px;pointer-events:none}
 .power-piece img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 1px #51341c68)}
@@ -347,7 +347,7 @@ body:has(.board-first-game) footer{padding:10px 0}
 .power-slot.token-selected{animation:none!important;box-shadow:0 0 0 2px #725526,0 0 0 4px #fff0a2,0 0 14px #e9a629,inset 0 0 12px #fff0a2}
 .power-slot.playable:hover .power-piece{transform:translateY(-2px)}
 .power-slot.dragging-source .power-piece{visibility:hidden}
-.power-slot.dragging-source{animation:none;box-shadow:inset 0 2px 4px #5d3d2960}
+.power-slot.dragging-source{animation:none;box-shadow:inset 0 1px 2px #5d3d292e}
 .token-count{z-index:2;position:absolute;bottom:-1px;right:-2px;min-width:17px;padding:2px 3px;border-radius:7px;background:#f2ddaa;border:1px solid #99752b;font:bold 10px/1 Arial,sans-serif}
 @keyframes token-ready{0%,100%{box-shadow:0 0 0 1.5px #bc7b20,0 0 0 3px #eac45a,0 0 7px #e9a12d7a,inset 0 0 7px #deb55a}50%{box-shadow:0 0 0 2px #8a5413,0 0 0 4px #ffe198,0 0 14px #f6ae2daf,inset 0 0 12px #f9e2a0}}
 @media(prefers-reduced-motion:reduce){.power-slot.playable{animation:none}}
