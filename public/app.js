@@ -9,10 +9,12 @@ import {actionablePawnTiles} from './ui/actionable-pawns.js';
 import {turnActions,targetingModel,targetIntent} from './ui/turn-actions.js';
 import {powerTray,playablePowerTargets} from './ui/power-tray.js';
 import {playerOrder} from './ui/player-perspective.js';
+import {createBoardFocus} from './ui/board-focus.js';
 import {characterCard} from './ui/character-card.js';
 import {renderCharacterTree,graphHasCharacter} from './ui/character-tree.js';
 const DEMO=false; // Standalone demo build sets this to true.
 const app=document.getElementById('app');
+const matchRoot=document.getElementById('matchRoot');
 const dlg=document.getElementById('rulesDialog');
 document.getElementById('rulesButton').onclick=()=>dlg.showModal();
 for(const id of ['closeRules','understood'])document.getElementById(id).onclick=()=>dlg.close();
@@ -21,6 +23,13 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let locale='ru';
 try{locale=normalizeLocale(localStorage.getItem(LOCALE_KEY));}catch{}
 const t=source=>translate(locale,source);
+const boardFocus=createBoardFocus(matchRoot,document,syncBoardFocusButton);
+function syncBoardFocusButton(){
+  const button=$('matchFullscreen');if(!button)return;
+  const active=boardFocus.active(),label=t(active?'Выйти из полноэкранного режима':'На весь экран');
+  button.setAttribute('aria-pressed',String(active));button.setAttribute('aria-label',label);button.title=label;
+  button.classList.toggle('focus-active',active);
+}
 function renderChrome(){
   document.documentElement.lang=locale;
   document.title=t('Сруб — настольная дуэль');
@@ -32,11 +41,12 @@ function renderChrome(){
   $('rulesPowers').innerHTML=Object.values(CREATURES).map(c=>{const p=POWERS[c.powerId];return `<div><b>${esc(t(c.name))} · ${esc(t(p.name))}</b><p>${esc(t(p.description))}</p><small>${p.maxUses===null?t('Без ограничения'):p.maxUses+t(' за партию')}</small></div>`;}).join('');
   for(const button of document.querySelectorAll('[data-language]'))button.setAttribute('aria-pressed',String(button.dataset.language===locale));
 }
-for(const button of document.querySelectorAll('[data-language]'))button.addEventListener('click',()=>{
-  locale=normalizeLocale(button.dataset.language);
+function switchLocale(next){
+  locale=normalizeLocale(next);
   try{localStorage.setItem(LOCALE_KEY,locale);}catch{}
   renderChrome();render();
-});
+}
+for(const button of document.querySelectorAll('[data-language]'))button.addEventListener('click',()=>switchLocale(button.dataset.language));
 renderChrome();
 const invite=new URLSearchParams(location.search).get('code')?.toUpperCase()??'';
 let name='', secondName='', codeInput=invite;
@@ -317,7 +327,7 @@ document.addEventListener('pointermove',e=>{
     }else{
       ghost.className='drag-ghost';ghost.innerHTML=`<img src="${ART.pawn[state.players[drag.owner.seat].god]}" alt="" draggable="false">`;
     }
-    document.body.append(ghost);drag.ghost=ghost;
+    matchRoot.append(ghost);drag.ghost=ghost;
     for(const el of app.querySelectorAll('[data-cell]'))if(drag.targets.has(el.dataset.cell)){
       if(drag.kind==='power'){
         el.classList.add('drag-power-legal');
@@ -349,9 +359,12 @@ document.addEventListener('pointerup',e=>{
 document.addEventListener('pointercancel',clearDrag);
 window.addEventListener('blur',clearDrag);
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&document.querySelector('dialog[open]'))return;
   if(e.key==='Escape'&&(selectedToken||drag)){
     const wasSelected=selectedToken;clearDrag();selectedToken=null;error='';renderGame();
     if(wasSelected)app.querySelector(`[data-token-seat="${wasSelected.seat}"][data-token-slot="${wasSelected.slot}"]`)?.focus({preventScroll:true});
+  }else if(e.key==='Escape'&&boardFocus.isFallback()&&!document.querySelector('dialog[open]')){
+    e.preventDefault();void boardFocus.exit();
   }
 });
 
@@ -411,11 +424,10 @@ function tileHTML(id,c,ours,model,lastMarkers,displayState,actionableTiles){
   const markers=lastMarkers.get(id)??[],built=markers.some(m=>m.kind==='build');
   const justMoved=displayState.pendingMove?.move===id;
   const classes=['tile',c.roof?'roofed':'',selectable?'selectable':'',actionable?'actionable-pawn':'',immobile?'immobile':'',canPlace?'placeable':'',canMove?'legal':'',canBuild?'buildable':'',win?'winning':'',selected?'selected':'',justMoved?'moving-figure':'',built?'last-build':'',effect?'effect-'+effect.kind:'',powerOnly?'power-target':''].filter(Boolean).join(' ');
-  const terrain= (Math.abs(c.q*13+c.r*7)%5===1||Math.abs(c.q*7-c.r*17)%7===2)?'<span class="tile-terrain" aria-hidden="true"></span>':'';
   const label=[t(buildingLabel(c)),g?t(g.name):'',selectable?(immobile?t('Дух не может перейти'):t('Выбрать духа')):'',...options.map(a=>optionName(a,c)),...effectList.map(e=>t(e.label)),built?t('Последнее действие строительства'):''].filter(Boolean).join(', ');
-  const markerFor=a=>a.op==='move'?(a.winning?'★':'•'):a.op==='place'?'＋':a.powerId?powerArt(a.powerId):c.height===3?'×':c.height===2?'⌂':'+';
-  const marker=options.length?`<span aria-hidden="true" class="action-marker ${canMove?'move-marker-v3':''} ${powerOnly?'token-target-marker':''}">${options.map(markerFor).join('')}</span>`:'';
-  return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''}><span class="tile-surface"></span>${terrain}${towerHTML(c)}${effect?.kind==='windfall'?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color}"><img src="${ART.pawn[state.players[owner.seat].god]}" alt="" draggable="false"></span>`:''}${marker}${effect?.kind==='ward'?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
+  const markerFor=a=>a.op==='move'?(a.winning?'★':'•'):a.op==='place'?'◦':a.powerId?powerArt(a.powerId):`<img class="build-target-icon" src="${ART.lastAction.build}" alt="" draggable="false">`;
+  const marker=options.length?`<span aria-hidden="true" class="action-marker ${canMove?'move-marker-v3':''} ${powerOnly?'token-target-marker':canBuild?'build-target-marker':''}">${options.map(markerFor).join('')}</span>`:'';
+  return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''}><span class="tile-surface"></span>${towerHTML(c)}${effect?.kind==='windfall'?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color}"><img src="${ART.pawn[state.players[owner.seat].god]}" alt="" draggable="false"></span>`:''}${marker}${effect?.kind==='ward'?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
 }
 function selectTarget(targets,id){
   const intent=targetIntent(targets,id);
@@ -435,9 +447,14 @@ function renderGame(){
   const [topSeat,bottomSeat]=displayOrder();
   const connectionLabel=local?t('Локально'):connection==='offline'?t('Нет связи. Восстанавливаем…'):pending?t('Сохраняем…'):t('Онлайн');
   const turnLabel=state.status==='placing'?t('Расстановка духов'):t('Ход ')+state.turnNumber;
-  app.innerHTML=`<section class="game board-first-game"><div class="game-top match-toolbar"><div class="match-tools"><span class="match-turn-number" title="${esc(turnLabel)}" aria-label="${esc(turnLabel)}">${state.status==='placing'?'◈':'#'+state.turnNumber}</span></div><div class="match-meta"><span class="match-connection ${connection==='offline'?'offline':''} ${pending?'syncing':''}" aria-label="${esc(connectionLabel)}" title="${esc(connectionLabel)}"><i></i></span>${!local?`<span class="code-chip">${esc(session.code)}</span>`:''}<button class="quiet danger" id="resign" ${pending?'disabled':''}>${t('Сдаться')}</button></div></div>
+  app.innerHTML=`<section class="game board-first-game">
   <div class="match-table board-wrap ${pending?'busy':''}"><div class="board-stage">${matchPlayer(state.players[topSeat],topSeat,inventories[topSeat],options,'top')}
+    <div class="match-toolbar" role="group" aria-label="${esc(t('Управление игрой'))}">
+      <div class="match-tools"><span class="match-turn-number" title="${esc(turnLabel)}" aria-label="${esc(turnLabel)}">${state.status==='placing'?'◈':'#'+state.turnNumber}</span><span class="match-connection ${connection==='offline'?'offline':''} ${pending?'syncing':''}" aria-label="${esc(connectionLabel)}" title="${esc(connectionLabel)}"><i></i></span>${!local?`<span class="match-code">${esc(session.code)}</span>`:''}</div>
+      <div class="match-meta"><button type="button" class="match-control match-resign" id="resign" ${pending?'disabled':''}>${t('Сдаться')}</button><button type="button" class="match-control match-fullscreen" id="matchFullscreen" aria-label="${esc(t('На весь экран'))}" title="${esc(t('На весь экран'))}" aria-pressed="false"><span class="fullscreen-glyph" aria-hidden="true"></span></button></div>
+    </div>
     <div class="board" aria-label="${t('Игровое поле')}">${Object.entries(displayState.board).map(([id,c])=>tileHTML(id,c,canAct,model,lastMarkers,displayState,actionableTiles)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div></div>
+    <div class="match-aux"><button class="match-control" id="matchRules" type="button" aria-label="${esc(t('Правила игры'))}">${t('Правила игры')}</button><div class="match-language" role="group" aria-label="${esc(t('Язык'))}"><button type="button" class="match-control" data-match-language="ru" aria-pressed="${locale==='ru'}" aria-label="Русский">RU</button><span aria-hidden="true">/</span><button type="button" class="match-control" data-match-language="en" aria-pressed="${locale==='en'}" aria-label="English">EN</button></div></div>
     ${matchPlayer(state.players[bottomSeat],bottomSeat,inventories[bottomSeat],options,'bottom')}${error?`<div class="board-error" role="alert">${esc(t(error))}</div>`:''}</div></div></section>`;
   for(const tile of app.querySelectorAll('[data-cell]')){
     const id=tile.dataset.cell,owner=occupiedBy(state,id);
@@ -462,9 +479,15 @@ function renderGame(){
     if(ready)button.onpointerdown=e=>beginTokenDrag(e,token,button);
   }
   for(const button of app.querySelectorAll('[data-power-info]'))button.onclick=()=>openPowerInfo(Number(button.dataset.powerInfo));
-  bind('resign','click',()=>{if(!pending&&confirm(t('Вы точно хотите сдаться?')))submit('resign');});
+  bind('resign','click',()=>{if(!pending)$('resignDialog').showModal();});
+  bind('matchFullscreen','click',()=>{clearDrag();void boardFocus.toggle();});
+  bind('matchRules','click',()=>dlg.showModal());
+  for(const button of app.querySelectorAll('[data-match-language]'))button.onclick=()=>switchLocale(button.dataset.matchLanguage);
+  syncBoardFocusButton();
 }
-function render(){clearDrag();clearInterval(countdownTimer);if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(['lobby','results'].includes(room.phase)&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(room.phase==='results')renderResults();else if(room.phase==='game')renderGame();else renderRoomLobby();}
+function render(){clearDrag();clearInterval(countdownTimer);if(room?.phase!=='game'){boardFocus.leaveMatch();for(const id of ['abilityDialog','resignDialog'])if($(id)?.open)$(id).close();}if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(['lobby','results'].includes(room.phase)&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(room.phase==='results')renderResults();else if(room.phase==='game')renderGame();else renderRoomLobby();}
+bind('cancelResign','click',()=>$('resignDialog').close());
+bind('confirmResign','click',()=>{const d=$('resignDialog');d.close();if(room?.phase==='game'&&!pending)void submit('resign');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&!local)poll();else clearTimeout(timer);});
 function renderRestore(){
   if(restoreState.status==='loading'){app.innerHTML=`<p class="status-line">${t('Восстанавливаем партию…')}</p>`;return;}

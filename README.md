@@ -1,7 +1,11 @@
-# Srub / Сруб — v0.6.10
+# Srub / Сруб — v0.6.11
 
 An original, small Russian/English 1v1 strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The base mechanics are unchanged; v0.6 revises Оберег and adds a full room lifecycle.
+
+## Board-only match and forest-floor details (v0.6.11)
+
+The playmat contains match status, room code, resign, fullscreen, rules and both language choices. Native fullscreen targets the persistent match root so action renders do not exit it; unsupported browsers have a board-only focus fallback. The match ends by returning to the ordinary results screen. Dialogs and drag previews live inside the fullscreen root. Standard build targets display the illustrated hammer, while placement uses a quiet dot. The playmat illustration itself contains asymmetric, unique ambient forest-floor details, without cloned tile art or extra gameplay information. Lora is bundled locally with its OFL license and supports Cyrillic and Latin; it is used for the match and brand. No rule changes.
 
 ## Dry-charcoal readiness (v0.6.10)
 

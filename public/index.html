@@ -13,9 +13,7 @@
   <a class="brand" href="/" aria-label="Сруб, главная" data-i18n-aria="Сруб, главная"><span class="brand-mark">⌂</span><span><span data-i18n>Сруб</span><small data-i18n>Сказ о покинутом хуторе</small></span></a>
   <div class="header-actions"><div class="language-switch" role="group" aria-label="Язык" data-i18n-aria="Язык"><button type="button" data-language="ru" lang="ru" aria-label="Русский" aria-pressed="true">RU</button><button type="button" data-language="en" lang="en" aria-label="English" aria-pressed="false">EN</button></div><button class="quiet" id="rulesButton"><span data-i18n>Правила игры</span></button></div>
 </header>
-<main id="app" aria-live="polite"></main>
-<footer><span data-i18n>Сруб</span><span><span data-i18n>2 игрока</span> · v0.6.10</span></footer>
-</div>
+<main id="matchRoot"><div id="app" aria-live="polite"></div>
 <dialog id="rulesDialog">
   <div class="dialog-top"><h2 data-i18n>Как играть</h2><button class="quiet" id="closeRules" aria-label="Закрыть" data-i18n-aria="Закрыть">✕</button></div>
   <ol class="rule-list">
@@ -31,5 +29,9 @@
   <button class="primary full" id="understood" data-i18n>Понятно</button>
 </dialog>
 <dialog id="abilityDialog" class="ability-dialog"></dialog>
+<dialog id="resignDialog" class="resign-dialog"><div class="dialog-top"><h2 data-i18n>Вы точно хотите сдаться?</h2></div><div class="button-row"><button type="button" class="secondary" id="cancelResign" data-i18n>Отмена</button><button type="button" class="primary" id="confirmResign" data-i18n>Сдаться</button></div></dialog>
+</main>
+<footer><span data-i18n>Сруб</span><span><span data-i18n>2 игрока</span> · v0.6.11</span></footer>
+</div>
 </body>
 </html>
