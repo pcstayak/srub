@@ -9,10 +9,10 @@ export function pawnController(state,owner,figure){
   return possession?.controller??(owner===neutralSeat(state)?state.turn:owner);
 }
 export function pawnRef(state,actor,actionFigure){
-  if(!Number.isInteger(actionFigure)||actionFigure<0)return null;
+  if(!Number.isInteger(actionFigure)||actionFigure<0||(actionFigure>2&&actionFigure<10))return null;
   const owner=actionFigure<2?actor:actionFigure===2?neutralSeat(state):Math.floor((actionFigure-10)/2);
   const figure=actionFigure<2?actionFigure:actionFigure===2?0:(actionFigure-10)%2;
-  if(owner==null||!state.positions[owner]?.[figure]||pawnController(state,owner,figure)!==actor)return null;
+  if(owner==null||actionFigure>=10&&(owner===actor||owner===neutralSeat(state))||!state.positions[owner]?.[figure]||pawnController(state,owner,figure)!==actor||(state.pawnEffects??[]).some(e=>e.seat===owner&&e.figure===figure&&e.kind==='unavailable'))return null;
   return {seat:owner,figure,id:state.positions[owner][figure],actionFigure};
 }
 export function controlledPawns(state,actor){

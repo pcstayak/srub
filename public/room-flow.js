@@ -76,7 +76,18 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
   else if(op==='undo'){
     if(!was.manualCommit||was.turn!==seat||!next.history?.length)throw Error('Нет действий для отмены.');
     const previous=next.history.pop();next.game=previous.game;next.stats=previous.stats;
-  }else if(op==='resign'){next.game=applyResignation(was,seat);next.history=[];}
+  }else if(op==='resign'){
+    // A resigned player's provisional actions never take effect. If someone
+    // resigns while another player's turn is in draft, preserve legal undo
+    // snapshots without ever restoring the eliminated player.
+    const history=next.history??[];
+    if(history.length&&(was.turn===seat||was.pendingMove?.pawnSeat===seat)){
+      next.game=applyResignation(history[0].game,seat);next.stats=history[0].stats;next.history=[];
+    }else{
+      next.game=applyResignation(was,seat);
+      next.history=next.game.status==='ended'?[]:history.map(h=>({...h,game:applyResignation(h.game,seat)}));
+    }
+  }
   else throw Error('Неизвестное действие.');
   if(next.game.status==='ended'){
     next.phase='results';next.score[next.game.winner]++;

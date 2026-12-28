@@ -7,7 +7,7 @@ export const ART = Object.freeze({
   building: Object.freeze({1:'/assets/tier-1.webp',2:'/assets/tier-2.webp',3:'/assets/house.webp',roof:'/assets/ruin.webp'}),
   effect: Object.freeze({boletus:'/assets/boletus.webp',amanita:'/assets/amanita.webp',ward:'/assets/ward.webp',windfall:'/assets/windfall.webp'}),
   status: Object.freeze({immunity:'/assets/boletus.webp',possession:'/assets/amanita.webp'}),
-  powerToken: Object.freeze({wolfStride:'/assets/wolf.webp',giantCraft:'/assets/giant.webp',boletus:'/assets/boletus.webp',amanita:'/assets/amanita.webp',obereg:'/assets/ward.webp',burelom:'/assets/windfall.webp'}),
+  powerToken: Object.freeze({wolfStride:'/assets/power-wolfstride.webp',giantCraft:'/assets/power-giantcraft.webp',boletus:'/assets/boletus.webp',amanita:'/assets/amanita.webp',obereg:'/assets/ward.webp',burelom:'/assets/windfall.webp'}),
   lastAction: Object.freeze({build:'/assets/last-build.webp',fire:'/assets/last-fire.webp'}),
 });
 

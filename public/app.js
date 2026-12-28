@@ -415,7 +415,7 @@ function tabletPawns(displayState,i){
   if(neutralSeat(displayState)!=null)entries.push({seat:neutralSeat(displayState),figure:0,actionFigure:2});
   for(const p of controlledPawns(displayState,i))if(!entries.some(e=>e.seat===p.seat&&e.figure===p.figure))entries.push(p);
   return `<div class="tablet-pawns" role="group" aria-label="${esc(t('Духи'))}">${entries.map(({seat,figure:f,actionFigure})=>{
-    const statuses=pawnEffectsAt(displayState,seat,f),unavailable=seat!==neutralSeat(displayState)&&pawnUnavailable(displayState,seat,f)&&!controlledPawns(displayState,i).some(p=>p.seat===seat&&p.figure===f),placed=Boolean(displayState.positions[seat]?.[f]);
+    const statuses=pawnEffectsAt(displayState,seat,f),unavailable=pawnUnavailable(displayState,seat,f)&&!controlledPawns(displayState,i).some(p=>p.seat===seat&&p.figure===f),placed=Boolean(displayState.positions[seat]?.[f]);
     const label=seat===neutralSeat(displayState)?t('Угольный дух'):t('Дух ')+(f+1)+(unavailable?' · '+t('Недоступен'):placed?'':' · '+t('Не размещён'));
     return `<button type="button" class="tablet-pawn ${unavailable?'unavailable':''} ${!placed?'unplaced':''}" data-tablet-pawn="${actionFigure}" data-hover-card="pawn" data-hover-seat="${seat}" data-hover-figure="${f}" aria-label="${esc(label)}"><img src="${pawnArtwork(displayState,seat)}" alt="" draggable="false"><span class="pawn-effects">${statusBadges(statuses)}</span></button>`;
   }).join('')}</div>`;
@@ -425,7 +425,8 @@ function matchPlayer(p,i,inventory,options,position,displayState=state){
   const you=!local&&i===session.seat;
   const ready=active&&playablePowerTargets(options,info.power.id).length>0;
   const powerLabel=t(info.power.name)+' · '+(inventory.count===null?'∞':inventory.count+'/'+info.maxUses);
-  const tokenList=inventory.occupied.map((occupied,slot)=>{
+  const passive=Boolean(info.power.maxMoves||info.power.maxBuilds);
+  const tokenList=passive?`<button type="button" class="passive-power" data-hover-card="power" data-hover-seat="${i}" data-power-info="${i}" aria-label="${esc(t(info.power.name))}">${powerArt(info.power.id)}</button>`:inventory.occupied.map((occupied,slot)=>{
     const chosen=selectedToken?.seat===i&&selectedToken.slot===slot;
     const label=powerLabel+' · '+t(occupied?(ready?'Можно применить':'Справка о способности'):'Использовано');
     return occupied?`<button type="button" class="power-slot filled ${ready?'playable':''} ${chosen?'token-selected':''}" data-token-seat="${i}" data-token-slot="${slot}" data-power-id="${info.power.id}" data-hover-card="power" data-hover-seat="${i}" aria-label="${esc(label)}" aria-pressed="${chosen}"><span class="power-piece">${powerArt(info.power.id)}</span>${inventory.stacked?`<span class="token-count">${inventory.count===null?'∞':inventory.count}</span>`:''}</button>`:`<span class="power-slot empty" data-hover-card="power" data-hover-seat="${i}" aria-label="${esc(label)}">${inventory.stacked?`<span class="token-count">0</span>`:''}</span>`;
@@ -436,7 +437,7 @@ function matchPlayer(p,i,inventory,options,position,displayState=state){
     ${tabletPawns(displayState,i)}
     ${playerEffectsAt(displayState,i).length?`<div class="tablet-statuses" aria-label="${esc(t('Эффекты'))}">${playerEffectsAt(displayState,i).map((e,index)=>`<button type="button" class="tablet-status" data-hover-card="player-status" data-hover-seat="${i}" data-hover-effect="${index}" aria-label="${esc(t(e.label))}">${statusIcon(e)}</button>`).join('')}</div>`:''}
     <div class="token-reserve" role="group" aria-label="${esc(powerLabel)}">${tokenList}</div>
-    ${state.manualCommit&&active&&state.status==='playing'?`<div class="turn-controls"><button class="turn-control" id="undoTurn" aria-label="${t('Отменить действие')}" title="${t('Отменить действие')}" ${!canInteract()||!room.history?.length?'disabled':''}><img src="/assets/undo.webp" alt=""></button><button class="turn-control" id="commitTurn" aria-label="${t('Завершить ход')}" title="${t('Завершить ход')}" ${!canInteract()||!canCommit(state,i)?'disabled':''}><img src="/assets/commit.webp" alt=""></button>${canFinishMove(state,i)?`<button class="turn-control" id="finishMove" aria-label="${t('Перейти к строительству')}" title="${t('Перейти к строительству')}"><img src="/assets/last-build.webp" alt=""></button>`:''}</div>`:''}
+    ${state.manualCommit&&state.status==='playing'?`<div class="turn-controls"><button class="turn-control" id="undoTurn" aria-label="${t('Отменить действие')}" title="${t('Отменить действие')}" ${!canInteract()||!room.history?.length?'disabled':''}><img src="/assets/undo.webp" alt=""></button><button class="turn-control" id="commitTurn" aria-label="${t('Завершить ход')}" title="${t('Завершить ход')}" ${!canInteract()||!canCommit(state,i)?'disabled':''}><img src="/assets/commit.webp" alt=""></button>${canFinishMove(state,i)?`<button class="turn-control" id="finishMove" aria-label="${t('Перейти к строительству')}" title="${t('Перейти к строительству')}"><img src="/assets/last-build.webp" alt=""></button>`:''}</div>`:''}
     ${position==='bottom'?`<button type="button" id="matchSettings" class="match-settings-toggle ${!local&&connection==='offline'?'offline':''}" aria-label="${esc(t('Управление игрой'))}" title="${esc(t('Управление игрой'))}" aria-haspopup="dialog"><img alt="" draggable="false" src="/assets/match-settings.webp"></button>`:''}
   </div>`;
 }

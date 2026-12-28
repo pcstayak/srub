@@ -119,3 +119,16 @@ test('four-player victim with one possessed pawn skips the turn rather than bein
  s=applyMove(s,2,ref.actionFigure,legalMoves(s,2,ref.actionFigure)[0]);s=build(s);s=commitTurn(s,2);
  assert.equal(s.pawnEffects.filter(e=>e.kind==='possession').length,0);assert.equal(s.turn,3);
 });
+
+test('out-of-turn elimination is preserved across draft reversal, without resurrecting a pawn',()=>{
+ let f=createLobby('A',0,{capacity:4});
+ for(let i=1;i<4;i++)f=joinLobby(f,'Player '+i);
+ for(let i=0;i<4;i++)f=roomAction(f,i,'select',{god:roster[i]},0);
+ for(let i=0;i<4;i++)f=roomAction(f,i,'ready',{value:true},0);
+ f=advanceRoom(f,3001);
+ for(const target of ['-2,0','2,0','-1,-1','1,1'])f=roomAction(f,f.game.turn,'place',{target},3002);
+ const before=f.game.positions[0][0];
+ f=roomAction(f,0,'move',{figure:0,move:legalMoves(f.game,0,0)[0]},3003);
+ f=roomAction(f,2,'resign',{},3004);assert.equal(f.game.eliminated[0],2);
+ f=roomAction(f,0,'undo',{},3005);assert.equal(f.game.positions[0][0],before);assert.deepEqual(f.game.positions[2],[]);assert(f.game.eliminated.includes(2));
+});

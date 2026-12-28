@@ -1,9 +1,9 @@
-# Srub / Сруб — v0.6.24
+# Srub / Сруб — v0.6.25
 
 An original, small Russian/English 2–4 player strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The base mechanics are unchanged; v0.6 revises Оберег and adds a full room lifecycle.
 
-## Current rules and interface (v0.6.24)
+## Current rules and interface (v0.6.25)
 
 - Four pawns on the original 19 hexes: two each in 1v1, one each plus a shared charcoal pawn for three players, one each for four players. The starting player places the charcoal pawn last; the current controller uses their own faction power.
 - Six playtest factions are immediately available. Домовые / Оберег, Лешие / Бурелом, Волколаки / Волчий шаг (up to two movements with the same pawn), Волаты / Исполинская сила (up to two builds with the same pawn), Знахарки / Боровик, Ведьмы / Мухомор. The last two have two persistent mushroom tokens each. Occupied tiles may consume them immediately.
