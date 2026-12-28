@@ -36,7 +36,7 @@ function syncBoardFocusButton(){
 }
 function renderChrome(){
   document.documentElement.lang=locale;
-  document.title=t('Сруб — настольная дуэль');
+  document.title=t('Сруб — настольная игра');
   for(const el of document.querySelectorAll('[data-i18n]')){
     if(!el.dataset.i18n)el.dataset.i18n=el.textContent;
     el.textContent=t(el.dataset.i18n);
@@ -291,7 +291,7 @@ function leave(){
 }
 async function exitRoom(){
   if(pending)return;
-  if(!confirm(local?t('Выйти из пробной игры?'):t('Выйти и закрыть комнату для обоих игроков?')))return;
+  if(!confirm(local?t('Выйти из пробной игры?'):t('Выйти и закрыть комнату для всех игроков?')))return;
   if(local||room.phase==='closed'||await submit('leave')){leave();render();}
 }
 async function copy(value,id){

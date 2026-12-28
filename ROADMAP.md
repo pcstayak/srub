@@ -1,6 +1,13 @@
 # Srub / Сруб — project roadmap
 
-## Current baseline (v0.6.5)
+## Current baseline (v0.6.23)
+- [x] Four additional modular powers and illustrated character cards/avatars.
+- [x] 2–4 player rooms, variable pawn distribution and shared charcoal pawn.
+- [x] Live draft actions, stepwise undo and explicit commit.
+- [x] Per-pawn status, instant hover/touch hold, compact opponent plaques, center announcements.
+- [ ] Playtest balance of all six factions, particularly possession and neutral-pawn interactions.
+
+## Historical milestones (v0.6.5)
 - [x] 19 hexes, free alternating placement, random first player, direct move/build, immediate height victory, ruined-house blockers.
 - [x] Russian interface, drag-and-drop, room code, remote state synchronization.
 - [x] Approve and implement powers: Домовой — Оберег; Леший — Бурелом (temporary, blocks movement and construction). Both currently have two uses each. Usage limits live on individual power definitions, not in a global rule. Each creature has exactly one power; the separate catalog/module assignment is configurable.
@@ -50,4 +57,4 @@ Future technical/design tasks:
 - [ ] After approving progression rules, show reachable nodes, available points and exact unmet requirements.
 - [ ] Test persistence, concurrent updates, and progression across devices.
 
-Do not introduce progression, new abilities, or play-balance changes until explicitly approved.
+New powers and balance can be iterated in the playtest roster; durable progression remains deferred.

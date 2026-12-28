@@ -3,6 +3,12 @@
 export const LOCALES=Object.freeze(['ru','en']);
 export const LOCALE_KEY='srub-language';
 export const EN=Object.freeze({
+"Сруб — настольная игра":"Srub \u2014 the board game",
+"Выйти и закрыть комнату для всех игроков?":"Leave and close the room for everyone?",
+"Для двух игроков — по два духа; для трёх — по одному и общий угольный дух, которого ставит первый игрок последним; для четырёх — по одному. Угольный дух управляется текущим игроком и использует его способность.":"Two players: two spirits each. Three: one each plus the shared charcoal spirit placed last by the starter. Four: one each. The current player controls the charcoal spirit using their power.",
+"Выберите одного доступного вам духа и перейдите на соседнюю свободную клетку без руин. Подъём — не более одного яруса, спуск — с любой высоты.":"Choose a spirit you control and move to an adjacent empty tile without ruins. Climb at most one level; descend from any height.",
+"После перехода нажмите на соседнюю свободную клетку. Пустая земля → сруб первого яруса → сруб второго яруса → готовая изба (уровень 3) → руины. Руины навсегда закрывают клетку для движения и стройки. Постройки не имеют владельца: все игроки могут переходить на них или строить, соблюдая правила движения и временные эффекты. Покинутую клетку тоже можно застроить.":"After moving, click an adjacent empty tile. Ground \u2192 first log level \u2192 second log level \u2192 completed house (level 3) \u2192 ruins. Ruins permanently block movement and construction. Buildings have no owners; all players can move and build subject to movement rules and temporary effects. You can build on the tile you vacated.",
+"Цветная общая грань клеток показывает путь духа. Молоток отмечает строительство, горящая спичка — разрушение избы.":"The colored shared edge shows the spirit\u2019s route. A hammer marks construction; a burning match marks destruction.",
   'Вы выбыли':'You were eliminated',
   ' — выбыл(а)':' — eliminated',
   'Управляет: ':'Controlled by: ',
