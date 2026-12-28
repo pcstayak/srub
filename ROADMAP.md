@@ -31,14 +31,16 @@
 
 User's concept:
 - A single visual progression graph shaped like a tree, with branches/crown above and roots below.
-- Winning a match earns a crown point; losing earns a root point. Spend points to unlock characters in the corresponding part of the graph.
+- Revised reward rule: winning a match earns one point in the affinity of the winning character (crown or roots). Losses do not earn progression points. Spend each resource on characters in its corresponding region, subject to prerequisites.
+- Candidate resource names: Leaves / Seeds (Листья / Семена). Keep affinity separate from node region so both starter characters can sit on the trunk while earning different resources. Confirm starter affinities and resource names before implementing rewards.
 - Nodes are linked by prerequisites: players cannot unlock an arbitrary character immediately. The graph can branch or converge rather than being a strictly linear progression.
 - The two routes should reinforce the folkloric antagonisms and relationships in the roster (e.g., keeper of the home vs keeper of the forest), without automatically implying good vs evil.
 - Unlocks belong to each player, not to the room. Support persistent user profiles and validate available character choices and unlock requirements against individual progress.
 
 Future technical/design tasks:
 - [ ] Design the actual graph, character nodes, prerequisites, and point costs; get user approval.
-- [ ] Define the starting unlocked characters and rules for branching and converging paths.
+- [x] Keep Домовой and Леший as the two starting unlocked characters on the trunk.
+- [ ] Confirm reward affinity for both starters, define the remaining roster and rules for branching/converging prerequisite paths.
 - [ ] Decide profile identity/authentication and lightweight durable storage, keeping the initial preference for Vercel-native infrastructure in mind.
 - [ ] Implement independent crown/root balances and unlocked-character sets.
 - [ ] Credit each eligible completed match exactly once on the server (avoid duplicate rewards on reconnect/retry).

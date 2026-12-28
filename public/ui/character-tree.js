@@ -22,9 +22,9 @@ export function renderCharacterTree(unlocked,locale){
     return `<button type="button" class="tree-node ${escape(creature.color)} ${has.has(n.id)?'unlocked':'locked'}" data-card="${escape(n.id)}" data-region="${n.region}" style="--x:${n.x/graph.width*100}%;--y:${n.y}px" aria-label="${t('Открыть карточку')}: ${name}, ${status}${description?', '+description:''}" ${description?'title="'+description+'"':''} ${card?'':'disabled'}><span class="tree-medallion">${ART.pawn[n.id]?'<img src="'+escape(ART.pawn[n.id])+'" alt="" draggable="false">':'<span class="tree-sigil" aria-hidden="true">'+escape(creature.symbol)+'</span>'}</span><b>${name}</b><small>${status}</small></button>`;
   }).join('');
   return `<div class="tree-viewport" tabindex="0" aria-label="${t('Древо персонажей')}"><div class="tree-graph" style="--graph-height:${graph.height}px;--graph-width:${graph.width}px;--graph-min-width:${graph.minWidth}px">
-    <div class="tree-region crown"><h3>${t('Крона')}</h3><p>${t('Развитие за победы')}</p></div>
+    <div class="tree-region crown"><h3>${t('Крона')}</h3><p>${t('Победы персонажей кроны')}</p></div>
     <svg viewBox="0 0 ${graph.width} ${graph.height}" preserveAspectRatio="none" class="tree-connections" aria-hidden="true" focusable="false">${graph.structure.map(pathMarkup).join('')}${edges}${tips}</svg>
     ${nodes}
-    <div class="tree-region roots"><h3>${t('Корни')}</h3><p>${t('Развитие за поражения')}</p></div>
+    <div class="tree-region roots"><h3>${t('Корни')}</h3><p>${t('Победы персонажей корней')}</p></div>
   </div></div>`;
 }

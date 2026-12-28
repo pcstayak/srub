@@ -25,7 +25,7 @@ The tree is an expandable prerequisite graph, not a fixed illustration. Add a cr
 
 - `public/ui/tree-layout.js`: validates the graph; lays out regions, ranks, connection paths and open branch tips for undesigned regions.
 - `public/ui/character-tree.js`: renders the connections and keyboard-accessible creature buttons; uses the player's current unlocked list for presentation.
-- Open tips are undecided branches, not unlockable characters. Actual roster, costs, points, eligibility, profile persistence and unlock validation are still deferred until approved. No progress is awarded yet.
+- Open tips are undecided branches, not unlockable characters. The updated reward design awards a point for a win based on the winning creature’s crown/root affinity, not for a loss. The two resources unlock characters only in their matching region. Starter affinities, resource names, costs, match eligibility, profile persistence and unlock validation are still deferred until approved. No progress is awarded yet.
 
 ## Visual architecture (v0.5)
 
