@@ -2,6 +2,7 @@
 export const ART = Object.freeze({
   preview: '/assets/board-preview.webp',
   pawn: Object.freeze({domovoy:'/assets/domovoy.webp',leshy:'/assets/leshy.webp'}),
+  avatar: Object.freeze({domovoy:'/assets/avatar-domovoy.webp',leshy:'/assets/avatar-leshy.webp'}),
   portrait: Object.freeze({domovoy:'/assets/portrait-domovoy.webp',leshy:'/assets/portrait-leshy.webp'}),
   building: Object.freeze({1:'/assets/tier-1.webp',2:'/assets/tier-2.webp',3:'/assets/house.webp',roof:'/assets/ruin.webp'}),
   effect: Object.freeze({ward:'/assets/ward.webp',windfall:'/assets/windfall.webp'}),

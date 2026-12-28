@@ -11,6 +11,7 @@ import {powerTray,playablePowerTargets} from './ui/power-tray.js';
 import {playerOrder} from './ui/player-perspective.js';
 import {createBoardFocus} from './ui/board-focus.js';
 import {createHoverCard} from './ui/hover-card.js';
+import {pawnEffectsAt,playerEffectsAt,pawnUnavailable} from './ui/pawn-status.js';
 import {announcementSnapshot,announcementEvents,createAnnouncements} from './ui/match-announcements.js';
 import {characterCard} from './ui/character-card.js';
 import {renderCharacterTree,graphHasCharacter} from './ui/character-tree.js';
@@ -396,7 +397,21 @@ function reconcileInventories(displayState){
     return powerTray(powerInfo(displayState,seat),inventoryLayouts[seat],prefer);
   });
 }
-function matchPlayer(p,i,inventory,options,position){
+function statusIcon(effect){
+  const art=ART.status?.[effect.kind]??ART.effect[effect.kind];
+  return art?`<img src="${esc(art)}" alt="" draggable="false">`:esc(effect.icon??'✦');
+}
+function statusBadges(effects){
+  return effects.map(e=>`<span class="pawn-effect" aria-hidden="true">${statusIcon(e)}</span>`).join('');
+}
+function tabletPawns(displayState,i){
+  return `<div class="tablet-pawns" role="group" aria-label="${esc(t('Духи'))}">${[0,1].map(f=>{
+    const statuses=pawnEffectsAt(displayState,i,f),unavailable=pawnUnavailable(displayState,i,f),placed=Boolean(displayState.positions[i]?.[f]);
+    const label=t('Дух ')+(f+1)+(unavailable?' · '+t('Недоступен'):placed?'':' · '+t('Не размещён'));
+    return `<button type="button" class="tablet-pawn ${unavailable?'unavailable':''} ${!placed?'unplaced':''}" data-tablet-pawn="${f}" data-hover-card="pawn" data-hover-seat="${i}" data-hover-figure="${f}" aria-label="${esc(label)}"><img src="${ART.pawn[displayState.players[i].god]}" alt="" draggable="false"><span class="pawn-effects">${statusBadges(statuses)}</span></button>`;
+  }).join('')}</div>`;
+}
+function matchPlayer(p,i,inventory,options,position,displayState=state){
   const g=CREATURES[p.god],info=powerInfo(state,i),active=['placing','playing'].includes(state.status)&&state.turn===i;
   const you=!local&&i===session.seat;
   const ready=active&&playablePowerTargets(options,info.power.id).length>0;
@@ -406,16 +421,29 @@ function matchPlayer(p,i,inventory,options,position){
     const label=powerLabel+' · '+t(occupied?(ready?'Можно применить':'Справка о способности'):'Использовано');
     return occupied?`<button type="button" class="power-slot filled ${ready?'playable':''} ${chosen?'token-selected':''}" data-token-seat="${i}" data-token-slot="${slot}" data-power-id="${info.power.id}" data-hover-card="power" data-hover-seat="${i}" aria-label="${esc(label)}" aria-pressed="${chosen}"><span class="power-piece">${powerArt(info.power.id)}</span>${inventory.stacked?`<span class="token-count">${inventory.count===null?'∞':inventory.count}</span>`:''}</button>`:`<span class="power-slot empty" data-hover-card="power" data-hover-seat="${i}" aria-label="${esc(label)}">${inventory.stacked?`<span class="token-count">0</span>`:''}</span>`;
   }).join('');
-  const placement=state.status==='placing'?'<span class="placement-pips" aria-label="'+esc(state.positions[i].length+'/2')+'">'+[0,1].map(n=>'<i class="'+(n<state.positions[i].length?'placed':'')+'"></i>').join('')+'</span>':'';
   return `<div class="match-player tray-${position} ${g.color} ${active?'active':''}" data-match-seat="${i}">
-    <button type="button" class="match-avatar" data-power-info="${i}" title="${esc(t(info.power.name))}" aria-label="${esc(t('Справка о способности')+': '+t(info.power.name))}"><img src="${ART.pawn[p.god]}" alt="" draggable="false"></button>
+    <button type="button" class="match-avatar" data-power-info="${i}" data-hover-card="faction" data-hover-seat="${i}" aria-label="${esc(t(g.name)+': '+t(info.power.name))}"><img src="${ART.avatar[p.god]??ART.portrait[p.god]}" alt="" draggable="false"></button>
     <div class="match-identity"><b title="${esc(p.name)}"><span class="match-turn-dot" aria-label="${t(active?'Сейчас ходит':'Ожидает')}"></span><span class="match-name">${esc(p.name)}${you?' <span class="muted">'+t('(вы)')+'</span>':''}</span></b><small>${t(g.name)}</small></div>
-    ${placement}<div class="token-reserve" role="group" aria-label="${esc(powerLabel)}">${tokenList}</div>
+    ${tabletPawns(displayState,i)}
+    ${playerEffectsAt(displayState,i).length?`<div class="tablet-statuses" aria-label="${esc(t('Эффекты'))}">${playerEffectsAt(displayState,i).map((e,index)=>`<button type="button" class="tablet-status" data-hover-card="player-status" data-hover-seat="${i}" data-hover-effect="${index}" aria-label="${esc(t(e.label))}">${statusIcon(e)}</button>`).join('')}</div>`:''}
+    <div class="token-reserve" role="group" aria-label="${esc(powerLabel)}">${tokenList}</div>
     ${position==='top'?`<button type="button" id="matchSettings" class="match-settings-toggle ${!local&&connection==='offline'?'offline':''}" aria-label="${esc(t('Управление игрой'))}" title="${esc(t('Управление игрой'))}" aria-haspopup="dialog"><img alt="" draggable="false" src="/assets/match-settings.webp"></button>`:''}
   </div>`;
 }
 function matchHoverContent(el){
   const seat=Number(el.dataset.hoverSeat),p=state?.players[seat];if(!p)return '';
+  if(el.dataset.hoverCard==='faction'){
+    const card=characterCard(p.god,locale);if(!card)return '';
+    return `<div class="hover-faction"><img src="${esc(card.portrait)}" alt=""><div><strong>${esc(card.name)}</strong><small>${esc(card.subtitle)}</small><b>${esc(card.powerName)} · ${esc(card.powerUses)}</b><p>${esc(card.powerDescription)}</p></div></div><p class="hover-lore">${esc(card.lore)}</p>`;
+  }
+  if(el.dataset.hoverCard==='pawn'){
+    const figure=Number(el.dataset.hoverFigure),effects=pawnEffectsAt(state,seat,figure);
+    return `<div class="hover-heading"><span class="hover-art"><img src="${ART.pawn[p.god]}" alt=""></span><div><strong>${esc(t('Дух ')+(figure+1))}</strong><small>${esc(t(CREATURES[p.god].name))}</small></div></div>${effects.length?effects.map(e=>`<p><b>${esc(t(e.label))}</b> — ${esc(t(e.description??e.label))}</p>`).join(''):`<p>${esc(t('Нет действующих эффектов'))}</p>`}`;
+  }
+  if(el.dataset.hoverCard==='player-status'){
+    const e=playerEffectsAt(state,seat)[Number(el.dataset.hoverEffect)];if(!e)return '';
+    return `<div class="hover-heading"><span class="hover-art">${statusIcon(e)}</span><strong>${esc(t(e.label))}</strong></div><p>${esc(t(e.description??e.label))}</p>`;
+  }
   if(el.dataset.hoverCard==='power'){
     const info=powerInfo(state,seat);
     return `<div class="hover-heading"><span class="hover-art">${powerArt(info.power.id)}</span><div><strong>${esc(t(info.power.name))}</strong><small>${esc(charges(info))}${el.classList.contains('empty')?' · '+esc(t('Использовано')):''}</small></div></div><p>${esc(t(info.power.description))}</p>`;
@@ -452,7 +480,7 @@ function tileHTML(id,c,ours,model,lastMarkers,displayState,actionableTiles){
   const label=[t(buildingLabel(c)),g?t(g.name):'',selectable?(immobile?t('Дух не может перейти'):t('Выбрать духа')):'',...options.map(a=>optionName(a,c)),...effectList.map(e=>t(e.label)),built?t('Последнее действие строительства'):''].filter(Boolean).join(', ');
   const markerFor=a=>a.op==='move'?(a.winning?'★':'•'):a.op==='place'?'◦':a.powerId?powerArt(a.powerId):`<img class="build-target-icon" src="${constructionArt(a.kind)}" alt="" draggable="false">`;
   const marker=options.length?`<span aria-hidden="true" class="action-marker ${canMove?'move-marker-v3':''} ${powerOnly?'token-target-marker':canBuild?'build-target-marker':''}">${options.map(markerFor).join('')}</span>`:'';
-  return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''}><span class="tile-surface"></span>${towerHTML(c)}${effect?.kind==='windfall'?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color}"><img src="${ART.pawn[state.players[owner.seat].god]}" alt="" draggable="false"></span>`:''}${marker}${effect?.kind==='ward'?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
+  return `<button class="${classes}" data-cell="${id}" data-height="${c.height}" style="left:${50+(c.q+c.r/2)*18}%;top:${50+c.r*16.84}%;--height:${c.height}" aria-label="${esc(label)}" ${!options.length&&!selectable?'aria-disabled="true"':''}><span class="tile-surface"></span>${towerHTML(c)}${effect?.kind==='windfall'?`<img class="windfall-branches" src="${ART.effect.windfall}" alt="" aria-hidden="true" draggable="false">`:''}<span class="tile-body">${g?`<span class="pawn ${g.color} ${pawnUnavailable(displayState,owner.seat,owner.figure)?'unavailable':''}"><img src="${ART.pawn[state.players[owner.seat].god]}" alt="" draggable="false"><span class="pawn-effects">${statusBadges(pawnEffectsAt(displayState,owner.seat,owner.figure))}</span></span>`:''}${marker}${effect?.kind==='ward'?`<img class="effect-emblem ward" src="${ART.effect.ward}" alt="" title="${esc(t(effect.label))}" draggable="false">`:''}${markers.length?`<span class="last-markers" aria-hidden="true">${markers.map(m=>`<img class="last-mark last-mark-${m.kind}" src="${ART.lastAction[m.kind]}" alt="" draggable="false">`).join('')}</span>`:''}</span></button>`;
 }
 function selectTarget(targets,id){
   const intent=targetIntent(targets,id);
@@ -471,9 +499,9 @@ function renderGame(){
   const lastMarkers=routeMarkers(displayLast),edges=routeEdges(displayLast);
   const [topSeat,bottomSeat]=displayOrder();
   app.innerHTML=`<section class="game board-first-game">
-  <div class="match-table board-wrap ${pending?'busy':''}"><div class="board-stage">${matchPlayer(state.players[topSeat],topSeat,inventories[topSeat],options,'top')}
+  <div class="match-table board-wrap ${pending?'busy':''}"><div class="board-stage">${matchPlayer(state.players[topSeat],topSeat,inventories[topSeat],options,'top',displayState)}
     <div class="board" aria-label="${t('Игровое поле')}">${Object.entries(displayState.board).map(([id,c])=>tileHTML(id,c,canAct,model,lastMarkers,displayState,actionableTiles)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div></div>
-    ${matchPlayer(state.players[bottomSeat],bottomSeat,inventories[bottomSeat],options,'bottom')}${error?`<div class="board-error" role="alert">${esc(t(error))}</div>`:''}</div></div></section>`;
+    ${matchPlayer(state.players[bottomSeat],bottomSeat,inventories[bottomSeat],options,'bottom',displayState)}${error?`<div class="board-error" role="alert">${esc(t(error))}</div>`:''}</div></div></section>`;
   for(const tile of app.querySelectorAll('[data-cell]')){
     const id=tile.dataset.cell,owner=occupiedBy(state,id);
     tile.onclick=()=>{
@@ -496,6 +524,10 @@ function renderGame(){
     };
     if(ready)button.onpointerdown=e=>beginTokenDrag(e,token,button);
   }
+  for(const button of app.querySelectorAll('[data-tablet-pawn]'))button.onclick=()=>{
+    const seat=Number(button.dataset.hoverSeat),f=Number(button.dataset.tabletPawn);
+    if(canInteract()&&state.phase==='move'&&seat===state.turn&&state.positions[seat]?.[f]&&!pawnUnavailable(state,seat,f)){figure=f;renderGame();}
+  };
   for(const button of app.querySelectorAll('[data-power-info]'))button.onclick=()=>openPowerInfo(Number(button.dataset.powerInfo));
   bind('matchSettings','click',()=>{clearDrag();syncMatchSettings();$('matchSettingsDialog').showModal();});
   syncMatchSettings();
