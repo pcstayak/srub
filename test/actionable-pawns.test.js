@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,applyPlacement,applyMove,applyBuild,applyResignation,legalBuilds} from '../public/rules.js';
+import {newGame,applyPlacement,applyMove,applyBuild,applyPower,legalPowerActions,applyResignation,legalBuilds} from '../public/rules.js';
 import {actionablePawnTiles} from '../public/ui/actionable-pawns.js';
 import {adjacent} from '../public/engine/board.js';
 
@@ -31,11 +31,11 @@ test('after moving, glow identifies only the builder including when a power is a
   state.board['0,0'].height=1;
   const moved=applyMove(state,0,0,'-1,0');
   const actions=legalBuilds(moved);
-  assert.ok(actions.some(action=>action.powerId==='obereg'));
+  assert.ok(legalPowerActions(moved).some(action=>action.powerId==='obereg'));
   assert.deepEqual(actionablePawnTiles(moved,true,actions),new Set(['-1,0']));
-  assert.deepEqual(actionablePawnTiles(moved,true,[]),new Set());
+  assert.deepEqual(actionablePawnTiles(moved,true,[]),new Set(['-1,0']));
   assert.deepEqual(actionablePawnTiles(moved,false,actions),new Set());
-  const built=applyBuild(moved,0,'0,0','obereg');
+  const token=applyPower(moved,0,0,'0,0','obereg');const built=applyBuild(token,0,'-2,0');
   assert.deepEqual(actionablePawnTiles(built,true),new Set(built.positions[1]));
 });
 

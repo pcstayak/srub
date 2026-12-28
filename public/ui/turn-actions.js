@@ -1,7 +1,7 @@
 // Presentation-only legal-action model. Each option carries the existing,
 // authoritative room operation and payload. A reserve token filters the
 // action list; without one, placement/movement/construction remain default.
-import {legalPlacements,legalMoves,legalBuilds,isWinningMove} from '../rules.js';
+import {legalPlacements,legalMoves,legalBuilds,legalPowerActions,isWinningMove} from '../rules.js';
 import {playablePowerTargets} from './power-tray.js';
 
 export function turnActions(state,canAct,figure=null,buildActions){
@@ -9,19 +9,16 @@ export function turnActions(state,canAct,figure=null,buildActions){
   if(state.phase==='placement'){
     return legalPlacements(state).map(target=>({group:'place',target,op:'place',data:{target}}));
   }
-  if(state.phase==='move'&&figure!==null){
-    return legalMoves(state,state.turn,figure).map(target=>({
-      group:'move',target,op:'move',winning:isWinningMove(state,state.turn,figure,target),data:{figure,move:target}
-    }));
-  }
-  if(state.phase==='build'){
-    return (buildActions??legalBuilds(state)).map(action=>({
-      group:action.powerId?'power:'+action.powerId:'build',
-      target:action.target,op:'build',kind:action.kind,powerId:action.powerId??null,
-      data:{target:action.target,powerId:action.powerId??null}
-    }));
-  }
-  return [];
+  const core=state.phase==='move'&&figure!==null?legalMoves(state,state.turn,figure).map(target=>({
+    group:'move',target,op:'move',winning:isWinningMove(state,state.turn,figure,target),data:{figure,move:target}
+  })):state.phase==='build'?(buildActions??legalBuilds(state)).map(action=>({
+    group:'build',target:action.target,op:'build',kind:action.kind,powerId:null,data:{target:action.target,powerId:null}
+  })):[];
+  const seen=new Set();
+  const tokens=legalPowerActions(state,state.turn,state.pendingMove?.figure??figure).filter(a=>{
+    if(seen.has(a.target))return false;seen.add(a.target);return true;
+  }).map(a=>({group:'power:'+a.powerId,target:a.target,op:'power',kind:a.kind,powerId:a.powerId,data:{figure:a.figure,target:a.target,powerId:a.powerId}}));
+  return [...core,...tokens];
 }
 
 export function targetMap(options){

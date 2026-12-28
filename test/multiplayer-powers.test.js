@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,applyPlacement,legalMoves,legalBuilds,applyMove,applyBuild,applyResignation,finishMove,commitTurn,canCommit,controlledPawns,powerInfo,occupiedBy} from '../public/rules.js';
+import {newGame,applyPlacement,legalMoves,legalBuilds,applyMove,applyBuild,applyPower,legalPowerActions,applyResignation,finishMove,commitTurn,canCommit,controlledPawns,powerInfo,occupiedBy} from '../public/rules.js';
 import {plantMushroom,consumeMushroom} from '../public/engine/mushrooms.js';
 import {createLobby,joinLobby,advanceRoom,roomAction} from '../public/room-flow.js';
 import {isBlockedByEffect} from '../public/engine/status-effects.js';
@@ -26,23 +26,23 @@ test('the shared pawn uses the controller’s power, including a second move',()
  assert.equal(s.pendingMove.pawnSeat,3);assert.equal(legalMoves(s,2,0).length,0);
  s=applyMove(s,2,2,legalMoves(s,2,2)[0]);assert.equal(s.pendingMove.path.length,3);assert.equal(s.phase,'build');
 });
-test('wolf may stop after one move or move again with same pawn',()=>{
+test('wolf may stop after one move or move again with same pawn, without revisiting',()=>{
  let s=make(['wolf','domovoy']);let m=applyMove(s,0,0,legalMoves(s,0,0)[0]);
- assert.equal(m.phase,'move');assert.equal(legalMoves(m,0,1).length,0);
+ assert.equal(m.phase,'move');assert.equal(legalMoves(m,0,1).length,0);assert(!legalMoves(m,0,0).includes(m.pendingMove.from));assert.throws(()=>applyMove(m,0,0,m.pendingMove.from));
  assert.equal(finishMove(m,0).phase,'build');
  let second=applyMove(m,0,0,legalMoves(m,0,0)[0]);assert.equal(second.phase,'build');assert.equal(second.pendingMove.path.length,3);
 });
-test('giant may build twice on the same target, or commit after one',()=>{
+test('giant may build twice on different targets, or commit after one',()=>{
  let s=make(['giant','domovoy']);s=applyMove(s,0,0,legalMoves(s,0,0)[0]);
  const a=legalBuilds(s).find(a=>!a.powerId);s=applyBuild(s,0,a.target);
  assert(canCommit(s,0));assert.equal(s.phase,'build');
- s=applyBuild(s,0,a.target);assert.equal(s.board[a.target].height,2);assert.equal(s.phase,'commit');
+ assert(!legalBuilds(s).some(b=>b.target===a.target));assert.throws(()=>applyBuild(s,0,a.target));const b=legalBuilds(s)[0];s=applyBuild(s,0,b.target);assert.equal(s.board[a.target].height,1);assert.equal(s.board[b.target].height,1);assert.equal(s.phase,'commit');
  assert.equal(commitTurn(s,0).turn,1);
 });
 test('porcini can be planted beneath a pawn; immunity ignores movement and build restrictions through next owner turn',()=>{
  let s=make(['healer','leshy']);s=applyMove(s,0,0,legalMoves(s,0,0)[0]);
- const p=s.pendingMove.move;assert(legalBuilds(s).some(a=>a.target===p&&a.powerId==='boletus'));
- s=applyBuild(s,0,p,'boletus');assert.equal(powerInfo(s,0).remaining,1);
+ const p=s.pendingMove.move;assert(legalPowerActions(s).some(a=>a.target===p&&a.powerId==='boletus'));
+ s=applyPower(s,0,0,p,'boletus');s=build(s);assert.equal(powerInfo(s,0).remaining,1);
  assert.equal(s.effects.filter(e=>e.kind==='boletus').length,0);assert.equal(s.pawnEffects[0].kind,'immunity');
  s.effects.push({kind:'ward',target:'0,0',restrict:{move:'all',build:'all'},expiresAtTurn:null});
  assert(!isBlockedByEffect(s,0,'0,0','move',{seat:0,figure:0}));assert(!isBlockedByEffect(s,0,'0,0','build',{seat:0,figure:0}));
@@ -50,7 +50,7 @@ test('porcini can be planted beneath a pawn; immunity ignores movement and build
  s=commitTurn(s,0);s=applyMove(s,1,0,legalMoves(s,1,0)[0]);s=build(s);s=commitTurn(s,1);
  assert.equal(s.pawnEffects.length,1);s=applyMove(s,0,0,legalMoves(s,0,0)[0]);s=build(s);s=commitTurn(s,0);assert.equal(s.pawnEffects.length,0);
 });
-test('fly agaric persists until consumed, then gives opponent control for exactly one turn',()=>{
+test('fly agaric can be consumed before expiry, then gives opponent control for exactly one turn',()=>{
  let s=make(['witch','leshy']);plantMushroom(s,0,'0,0','amanita');assert.equal(s.effects[0].kind,'amanita');
  consumeMushroom(s,{seat:0,figure:0},'0,0',0);assert.equal(s.effects.length,0);
  assert.equal(s.pawnEffects[0].controller,1);assert(!controlledPawns(s,0).some(p=>p.figure===0));
@@ -87,7 +87,9 @@ test('random 2–4 player matches with every new power terminate without illegal
   let s=make(ids,i%n),turns=0;
   while(s.status==='playing'){
    const actor=s.turn;
-   const choices=controlledPawns(s,actor).filter(p=>legalMoves(s,actor,p.actionFigure).length);assert(choices.length);
+   let choices=controlledPawns(s,actor).filter(p=>legalMoves(s,actor,p.actionFigure).length);
+   let tokens=legalPowerActions(s);if(tokens.length&&(!choices.length||turns%3===0)){const a=tokens[0];s=applyPower(s,actor,a.figure,a.target,a.powerId);choices=controlledPawns(s,actor).filter(p=>legalMoves(s,actor,p.actionFigure).length);}
+   assert(choices.length);
    const chosen=choices[(i+turns)%choices.length],moves=legalMoves(s,actor,chosen.actionFigure);
    s=applyMove(s,actor,chosen.actionFigure,moves[(i+turns)%moves.length]);
    if(s.phase==='move'){
@@ -95,11 +97,12 @@ test('random 2–4 player matches with every new power terminate without illegal
     s=extra.length&&turns%2===0?applyMove(s,actor,chosen.actionFigure,extra[0]):finishMove(s,actor);
    }
    if(s.phase==='build'){
+    tokens=legalPowerActions(s);if(tokens.length&&turns%2===0){const a=tokens[0];s=applyPower(s,actor,a.figure,a.target,a.powerId);}
     const actions=legalBuilds(s);assert(actions.length);
-    const action=actions.find(a=>a.powerId)??actions[(i+turns)%actions.length];s=applyBuild(s,actor,action.target,action.powerId??null);
+    const action=actions[(i+turns)%actions.length];s=applyBuild(s,actor,action.target);
     if(s.phase==='build'&&turns%2===0)s=build(s,actor);
    }
-   assert(canCommit(s,actor));s=commitTurn(s,actor);
+   assert(canCommit(s,actor));tokens=legalPowerActions(s);if(tokens.length&&turns%3===1){const a=tokens[0];s=applyPower(s,actor,a.figure,a.target,a.powerId);}s=commitTurn(s,actor);
    assert.equal(new Set(s.positions.flat()).size,s.positions.flat().length);
    assert(s.positions.flat().every(p=>!s.board[p].roof));
    assert(++turns<120);

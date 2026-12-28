@@ -59,7 +59,7 @@ test('online lobby enforces unlocks; a completed win awards once, allows unlock,
  const op=async(seat,op,data={},expected=200)=>{
    const r=await service({op,code:a.code,auth:auth[seat],revision:h.revision,...data});assert.equal(r.status,expected,JSON.stringify(r.body));if(expected===200)h=r.body;return r;
  };
- await op(0,'select',{god:'wolf'},400);await op(0,'unlock',{character:'giant'},400);
+ assert.equal(h.room.devAllCharacters,true);await op(1,'devCharacters',{value:false},400);await op(0,'select',{god:'wolf'});assert(!h.room.players[0].unlocked.includes('wolf'));await op(0,'devCharacters',{value:false});assert.equal(h.room.players[0].god,null);await op(0,'select',{god:'wolf'},400);await op(0,'unlock',{character:'giant'},400);
  await op(0,'select',{god:'domovoy'});await op(1,'select',{god:'leshy'});
  await op(0,'ready',{value:true});await op(1,'ready',{value:true});
  await new Promise(r=>setTimeout(r,Math.max(0,h.room.countdownEndsAt-Date.now())+20));

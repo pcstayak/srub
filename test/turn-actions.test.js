@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,applyPlacement,applyMove,applyBuild,legalBuilds,legalMoves,applyResignation} from '../public/rules.js';
+import {newGame,applyPlacement,applyMove,applyBuild,applyPower,legalPowerActions,legalBuilds,legalMoves,applyResignation} from '../public/rules.js';
 import {turnActions,targetingModel,targetIntent} from '../public/ui/turn-actions.js';
 import {playablePowerTargets} from '../public/ui/power-tray.js';
 
@@ -26,10 +26,10 @@ test('normal construction defaults to one click even where a power is possible',
   assert.equal(ordinary.kind,'commit');assert.equal(ordinary.action.data.powerId,null);
   const ability=targetingModel(actions,'obereg');
   const ward=targetIntent(ability.targets,'0,0');
-  assert.deepEqual(ward.action.data,{target:'0,0',powerId:'obereg'});
+  assert.deepEqual(ward.action.data,{figure:0,target:'0,0',powerId:'obereg'});
   assert.equal(targetIntent(ability.targets,'-2,0').kind,'none');
   assert.deepEqual(moved,snapshot);
-  assert.doesNotThrow(()=>applyBuild(moved,0,ward.action.data.target,ward.action.data.powerId));
+  assert.doesNotThrow(()=>applyPower(moved,0,ward.action.data.figure,ward.action.data.target,ward.action.data.powerId));
 });
 test('selecting and dragging a token expose the same legal power targets without fallback',()=>{
   const moved=applyMove(game(1),1,0,'-1,0'),actions=turnActions(moved,true);
@@ -38,7 +38,7 @@ test('selecting and dragging a token expose the same legal power targets without
   assert.ok([...power.targets.values()].every(list=>list.length===1&&list[0].powerId==='burelom'));
   assert.deepEqual([...power.targets.values()].flat(),playablePowerTargets(actions,'burelom'));
   const regrouped=[...normal.targets.values(),...power.targets.values()].flat();
-  assert.deepEqual(regrouped.map(a=>JSON.stringify(a.data)).sort(),legalBuilds(moved).map(a=>JSON.stringify({target:a.target,powerId:a.powerId??null})).sort());
+  assert.deepEqual(regrouped.map(a=>JSON.stringify(a.data)).sort(),[...legalBuilds(moved).map(a=>JSON.stringify({target:a.target,powerId:null})),...legalPowerActions(moved).map(a=>JSON.stringify({figure:a.figure,target:a.target,powerId:a.powerId}))].sort());
   assert.equal(targetingModel(actions,'unknown').targets.size,0);
 });
 test('no out-of-turn, pending, exhausted, or finished-game power options leak into the interface',()=>{

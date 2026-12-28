@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {powerTray} from '../public/ui/power-tray.js';
 import {newGame,applyPlacement,applyMove,powerInfo} from '../public/rules.js';
-import {createBuildPreview,moveDisplayState} from '../public/ui/move-preview.js';
+import {createPowerPreview,moveDisplayState} from '../public/ui/move-preview.js';
 import {ART} from '../public/art/catalog.js';
 
 test('individual wells remain occupied until the exact selected piece is spent',()=>{
@@ -28,12 +28,12 @@ test('a power drop immediately previews token placement and use count, without c
   let state=newGame([{name:'A',god:'domovoy'},{name:'B',god:'leshy'}],1);
   for(const id of ['-2,0','2,0','-1,-1','1,1'])state=applyPlacement(state,state.turn,id);
   state=applyMove(state,1,0,'-1,0');
-  const original=structuredClone(state),preview=createBuildPreview(state,1,'-2,0','burelom',7);
+  const original=structuredClone(state),preview=createPowerPreview(state,1,0,'-2,0','burelom',7);
   assert.ok(preview);const display=moveDisplayState(state,7,preview);
   assert.equal(display.effects[0].target,'-2,0');
   assert.equal(powerInfo(display,1).remaining,1);
   assert.equal(powerInfo(state,1).remaining,2);
   assert.deepEqual(state,original);
   assert.equal(moveDisplayState(state,8,preview),state);
-  assert.equal(createBuildPreview(state,1,'2,0','burelom',7),null);
+  assert.equal(createPowerPreview(state,1,0,'2,0','burelom',7),null);
 });

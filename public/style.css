@@ -630,3 +630,14 @@ body:has(.lobby) .header-actions .language-switch{display:flex}
 .lock-glyph::before{content:"";position:absolute;width:5px;height:5px;left:1px;top:-5px;border:1.5px solid #887c68;border-bottom:0;border-radius:5px 5px 0 0}
 .tree-panel>h2{margin-top:0}
 .tree-panel>#backTree{margin-bottom:6px}
+
+/* Host-only lobby override; never part of the playing field. */
+.dev-menu{margin-top:12px}
+.dev-menu summary{cursor:pointer;font-weight:700}
+.dev-menu label{display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer}
+.dev-menu input{accent-color:#4f5943;width:18px;height:18px}
+.dev-menu p{margin:8px 0 0}
+
+/* Only remote players see a lifted wooden doll crossing the board. */
+.pawn.remote-pawn-ghost{position:fixed;bottom:auto;transform:none;pointer-events:none;z-index:90;overflow:visible;will-change:transform}
+.pawn.remote-in-flight{visibility:hidden}

@@ -2,7 +2,7 @@
 // and shared with the local practice mode. Progression can supply individual arsenals later.
 import {CREATURES} from './creatures/catalog.js';
 import {ALL_CHARACTER_IDS} from './creatures/progression.js';
-import {newGame,applyPlacement,applyMove,applyBuild,applyResignation,commitTurn,finishMove} from './rules.js';
+import {newGame,applyPlacement,applyMove,applyBuild,applyPower,applyResignation,commitTurn,finishMove} from './rules.js';
 export const COUNTDOWN_MS=3000;
 const player=(name,profile)=>({name,god:null,unlocked:[...(profile?.unlocked??ALL_CHARACTER_IDS)],...(profile?{profileId:profile.id,water:{...profile.water}}:{}),ready:false,rematch:false});
 export function applyProfile(flow,seat,profile){
@@ -11,9 +11,12 @@ export function applyProfile(flow,seat,profile){
   return flow;
 }
 const counters=()=>({moves:0,builds:0,powers:0});
-export function createLobby(name,startSeat=0,{manualCommit=true,capacity=2,profile=null}={}){
+export function availableCharacters(flow,seat){
+  const p=flow.players[seat];return p?(flow.devAllCharacters!==false?ALL_CHARACTER_IDS:p.unlocked).filter(id=>Object.hasOwn(CREATURES,id)):[];
+}
+export function createLobby(name,startSeat=0,{manualCommit=true,capacity=2,profile=null,devAllCharacters=true}={}){
   capacity=Math.max(2,Math.min(4,Number(capacity)||2));
-  return {manualCommit,capacity,progression:Boolean(profile),phase:'lobby',players:[player(name,profile)],game:null,matchNumber:1,nextStartSeat:startSeat,countdownEndsAt:null,score:Array(capacity).fill(0),stats:Array.from({length:capacity},counters),result:null,closedBy:null};
+  return {manualCommit,capacity,devAllCharacters,progression:Boolean(profile),phase:'lobby',players:[player(name,profile)],game:null,matchNumber:1,nextStartSeat:startSeat,countdownEndsAt:null,score:Array(capacity).fill(0),stats:Array.from({length:capacity},counters),result:null,closedBy:null};
 }
 export function joinLobby(flow,name,profile=null){
   if(flow.phase!=='lobby'||flow.players.length>=(flow.capacity??2))throw Error('В комнате уже два игрока или она закрыта.');
@@ -35,10 +38,19 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
     if(next.phase==='game')throw Error('Сначала завершите партию.');
     next.phase='closed';next.closedBy=seat;return next;
   }
+  if(op==='devCharacters'){
+    if(seat!==0||next.phase!=='lobby')throw Error('Настройки разработчика доступны только хозяину в комнате.');
+    if(typeof data.value!=='boolean')throw Error('Некорректная настройка.');
+    if((next.devAllCharacters!==false)!==data.value){
+      next.devAllCharacters=data.value;
+      next.players.forEach((player,i)=>{player.ready=false;if(player.god&&!availableCharacters(next,i).includes(player.god))player.god=null;});
+    }
+    return next;
+  }
   if(op==='select'){
     if(next.phase!=='lobby'||p.ready)throw Error('Сначала отмените готовность.');
     if(data.god===null){p.god=null;return next;}
-    if(!p.unlocked.includes(data.god)||!Object.hasOwn(CREATURES,data.god))throw Error('Этот персонаж недоступен.');
+    if(!availableCharacters(next,seat).includes(data.god))throw Error('Этот персонаж недоступен.');
     // Keep pieces visually distinct while the roster has only two starter characters.
     if((!next.progression||capacity===2)&&next.players.some((other,i)=>i!==seat&&other.god===data.god))throw Error('Персонаж уже выбран соперником.');
     p.god=data.god;return next;
@@ -46,7 +58,7 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
   if(op==='ready'){
     if(!['lobby','countdown'].includes(next.phase))throw Error('Выбор персонажей уже завершён.');
     if(typeof data.value!=='boolean')throw Error('Некорректная готовность.');
-    if(data.value&&(!p.god||next.players.length<capacity))throw Error('Выберите персонажа и дождитесь соперника.');
+    if(data.value&&(!availableCharacters(next,seat).includes(p.god)||next.players.length<capacity))throw Error('Выберите персонажа и дождитесь соперника.');
     p.ready=data.value;
     if(next.players.length===capacity&&next.players.every(x=>x.ready&&x.god)){
       if(next.phase!=='countdown'){next.phase='countdown';next.countdownEndsAt=now+COUNTDOWN_MS;}
@@ -66,7 +78,7 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
   }
   if(next.phase!=='game')throw Error('Партия ещё не началась или завершена.');
   const was=next.game;
-  const draftAction=['move','build','finishMove'].includes(op);
+  const draftAction=['move','build','power','finishMove'].includes(op);
   if(was.manualCommit&&draftAction){
     if(was.turn!==seat)throw Error('Сейчас ход соперника.');
     (next.history??=[]).push({game:structuredClone(was),stats:structuredClone(next.stats)});
@@ -75,10 +87,9 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
   else if(op==='move'){next.game=applyMove(was,seat,data.figure,data.move);next.stats[seat].moves++;}
   else if(op==='build'){
     next.game=applyBuild(was,seat,data.target,data.powerId??null);
-    const action=(next.game.pendingMove??next.game.last).action;
-    if(action.kind!=='power')next.stats[seat].builds++;
-    if(action.powerId)next.stats[seat].powers++;
-  }else if(op==='finishMove'){next.game=finishMove(was,seat);}
+    next.stats[seat].builds++;
+  }else if(op==='power'){next.game=applyPower(was,seat,data.figure,data.target,data.powerId);next.stats[seat].powers++;}
+  else if(op==='finishMove'){next.game=finishMove(was,seat);}
   else if(op==='commit'){next.game=commitTurn(was,seat);next.history=[];}
   else if(op==='undo'){
     if(!was.manualCommit||was.turn!==seat||!next.history?.length)throw Error('Нет действий для отмены.');
@@ -88,7 +99,7 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
     // resigns while another player's turn is in draft, preserve legal undo
     // snapshots without ever restoring the eliminated player.
     const history=next.history??[];
-    if(history.length&&(was.turn===seat||was.pendingMove?.pawnSeat===seat)){
+    if(history.length&&(was.turn===seat||was.pendingMove?.pawnSeat===seat||was.pendingPower?.pawnSeat===seat)){
       next.game=applyResignation(history[0].game,seat);next.stats=history[0].stats;next.history=[];
     }else{
       next.game=applyResignation(was,seat);

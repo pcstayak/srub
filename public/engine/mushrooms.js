@@ -1,3 +1,4 @@
+import {addEffect,effectsAt} from './status-effects.js';
 import {occupiedBy} from './board.js';
 import {neutralSeat,nextActiveSeat,activeSeats} from './pawns.js';
 export const MUSHROOMS={
@@ -5,11 +6,11 @@ export const MUSHROOMS={
   amanita:{kind:'possession',label:'Морок мухомора',description:'Указанный игрок управляет этим духом до конца своего следующего хода.'},
 };
 export function plantMushroom(state,seat,target,kind){
-  state.effects.push({kind,owner:seat,target,label:kind==='boletus'?'Боровик':'Мухомор',expiresAtTurn:null});
+  addEffect(state,seat,target,{kind,label:kind==='boletus'?'Боровик':'Мухомор',durationTurns:2});
   const pawn=occupiedBy(state,target);if(pawn)consumeMushroom(state,pawn,target,seat);
 }
 export function consumeMushroom(state,pawn,target,actor){
-  const mushroom=state.effects.find(e=>e.target===target&&MUSHROOMS[e.kind]);if(!mushroom)return;
+  const mushroom=effectsAt(state,target).find(e=>MUSHROOMS[e.kind]);if(!mushroom)return;
   if(mushroom.kind==='amanita'&&(state.pawnEffects??[]).some(e=>e.kind==='immunity'&&e.seat===pawn.seat&&e.figure===pawn.figure))return;
   state.effects=state.effects.filter(e=>e!==mushroom);
   const owner=pawn.seat===neutralSeat(state)?actor:pawn.seat;

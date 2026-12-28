@@ -2,13 +2,13 @@
 import {CREATURES} from './creatures/catalog.js';
 import {DIRS,key,adjacent,createBoard,occupiedBy,heights,actionAt} from './engine/board.js';
 import {effectsAt,isBlockedByEffect,expireEffects} from './engine/status-effects.js';
-import {createPowerStates,powerInfo,enumerateBuildActions,modifyMoveOptions,runBuildAction,dispatchPowerEvent} from './engine/power-engine.js';
+import {createPowerStates,powerInfo,enumerateBuildActions,enumeratePowerActions,modifyMoveOptions,runBuildAction,runPowerAction,dispatchPowerEvent} from './engine/power-engine.js';
 import {neutralSeat,pawnCount,activeSeats,nextActiveSeat,pawnRef,controlledPawns} from './engine/pawns.js';
 import {consumeMushroom,beginPawnTurn,endPawnTurn} from './engine/mushrooms.js';
 export {CREATURES,DIRS,key,adjacent,createBoard,occupiedBy,heights,actionAt,effectsAt,powerInfo,pawnRef,controlledPawns,neutralSeat,pawnCount};
 export function newGame(players,startSeat=0,{manualCommit=false}={}){
   if(!Number.isInteger(startSeat)||startSeat<0||startSeat>=players.length||players.length<2||players.length>4)throw Error('Недопустимый первый игрок.');
-  return {manualCommit,board:createBoard(),positions:Array.from({length:players.length===3?4:players.length},()=>[]),players,powerStates:createPowerStates(players),effects:[],pawnEffects:[],eliminated:[],startSeat,turn:startSeat,turnNumber:1,winner:null,last:null,pendingMove:null,placementCount:0,status:'placing',phase:'placement'};
+  return {manualCommit,board:createBoard(),positions:Array.from({length:players.length===3?4:players.length},()=>[]),players,powerStates:createPowerStates(players),effects:[],pawnEffects:[],eliminated:[],startSeat,turn:startSeat,turnNumber:1,winner:null,last:null,pendingMove:null,pendingPower:null,placementCount:0,status:'placing',phase:'placement'};
 }
 export function legalPlacements(state,seat=state.turn){
   if(state.status!=='placing'||state.turn!==seat)return [];
@@ -24,9 +24,11 @@ export function applyPlacement(state,seat,target){
   else {next.turn=nextActiveSeat(next,seat);while(next.positions[next.turn].length>=pawnCount(next,next.turn)&&!activeSeats(next).every(s=>next.positions[s].length>=pawnCount(next,s)))next.turn=nextActiveSeat(next,next.turn);}
   return next;
 }
+function standardBuilds(state,seat,position,freeFrom=null,pawn=null){
+  return Object.keys(state.board).filter(id=>adjacent(position,id)&&!state.board[id].roof&&!isBlockedByEffect(state,seat,id,'build',pawn)&&(!occupiedBy(state,id)||id===freeFrom)).map(id=>actionAt(state,id));
+}
 function availableBuilds(state,seat,position,freeFrom=null,pawn=null){
-  const normalBuilds=Object.keys(state.board).filter(id=>adjacent(position,id)&&!state.board[id].roof&&!isBlockedByEffect(state,seat,id,'build',pawn)&&(!occupiedBy(state,id)||id===freeFrom)).map(id=>actionAt(state,id));
-  return enumerateBuildActions({state,seat,position,freeFrom,normalBuilds,pawn});
+  return enumerateBuildActions({state,seat,position,freeFrom,normalBuilds:standardBuilds(state,seat,position,freeFrom,pawn),pawn});
 }
 function baseMoveBlock(state,seat,from,dest,pawn){
   const c=state.board[dest];
@@ -55,6 +57,7 @@ export function legalMoves(state,seat=state.turn,figure=0){
     if(isWinningMove(state,seat,figure,dest))return true;
     const projected={...state,positions:state.positions.map(p=>[...p]),effects:[...state.effects],pawnEffects:[...(state.pawnEffects??[])]};
     projected.positions[pawn.seat][pawn.figure]=dest;consumeMushroom(projected,pawn,dest,seat);
+    projected.pendingMove={...state.pendingMove,figure,pawnSeat:pawn.seat,pawnFigure:pawn.figure,from:state.pendingMove?.from??pawn.id,move:dest,path:[...(state.pendingMove?.path??[pawn.id]),dest]};
     if(availableBuilds(projected,seat,dest,null,pawn).length)return true;
     return !state.pendingMove&&(powerInfo(state,seat).power.maxMoves??1)>1&&movesRaw(projected,seat,figure).some(d=>isWinningMove(projected,seat,figure,d)||availableBuilds(projected,seat,d,dest,pawn).length>0);
   });
@@ -76,7 +79,53 @@ export function legalBuilds(state,seat=state.turn){
   const record=state.pendingMove;
   return availableBuilds(state,seat,record.move,null,{seat:record.pawnSeat??seat,figure:record.pawnFigure??record.figure});
 }
-export function canTurn(state,seat){return controlledPawns(state,seat).some(p=>legalMoves(state,seat,p.actionFigure).length>0);}
+function canMoveCore(state,seat){return controlledPawns(state,seat).some(p=>legalMoves(state,seat,p.actionFigure).length>0);}
+function canCompleteCore(state,seat){
+  if(canCommit(state,seat))return true;
+  if(state.phase==='move')return canFinishMove(state,seat)||canMoveCore(state,seat);
+  if(state.phase==='build')return legalBuilds(state,seat).length>0;
+  return false;
+}
+// Before moving, a token can be aimed from a chosen controllable doll (or
+// from any one when no doll was selected); after moving, use the acting doll.
+// The acting doll retains its turn anchor even if consuming a mushroom
+// transfers its control before the mandatory construction is performed.
+function powerAnchors(state,seat,figure){
+  const r=state.pendingMove;
+  if(r){
+    if(figure!=null&&figure!==r.figure)return [];
+    const pawn={seat:r.pawnSeat??seat,figure:r.pawnFigure??r.figure,id:r.move,actionFigure:r.figure};
+    return state.positions[pawn.seat]?.[pawn.figure]===pawn.id?[pawn]:[];
+  }
+  return controlledPawns(state,seat).filter(p=>figure==null||p.actionFigure===figure);
+}
+export function legalPowerActions(state,seat=state.turn,figure=null){
+  if(state.status!=='playing'||state.turn!==seat||!['move','build','commit'].includes(state.phase)||!powerInfo(state,seat)?.power.actions||powerInfo(state,seat).remaining===0)return [];
+  const actions=[];
+  for(const pawn of powerAnchors(state,seat,figure)){
+    const ctx={state,seat,position:pawn.id,pawn,normalBuilds:standardBuilds(state,seat,pawn.id,null,pawn)};
+    for(const a of enumeratePowerActions(ctx)){
+      const action={...a,figure:pawn.actionFigure,anchor:pawn.id,pawnSeat:pawn.seat,pawnFigure:pawn.figure};
+      // Optional powers must not create an incomplete mandatory turn. A
+      // protective mushroom may also make a previously trapped pawn usable.
+      const projected=structuredClone(state);
+      runPowerAction(projected,seat,action);
+      if(canCompleteCore(projected,seat))actions.push(action);
+    }
+  }
+  return actions;
+}
+export function applyPower(state,seat,figure,target,powerId){
+  if(!Number.isInteger(figure)||typeof powerId!=='string')throw Error('Недопустимая способность.');
+  const action=legalPowerActions(state,seat,figure).find(a=>a.target===target&&a.powerId===powerId);
+  if(!action)throw Error('Недопустимая способность.');
+  const next=structuredClone(state);
+  runPowerAction(next,seat,action);
+  dispatchPowerEvent('onPower',next,seat,{action});
+  next.pendingPower=action;
+  return next;
+}
+export function canTurn(state,seat){return canMoveCore(state,seat)||legalPowerActions(state,seat).length>0;}
 export function canFinishMove(state,seat=state.turn){return state.status==='playing'&&state.turn===seat&&state.phase==='move'&&Boolean(state.pendingMove)&&availableBuilds(state,seat,state.pendingMove.move,null,{seat:state.pendingMove.pawnSeat??seat,figure:state.pendingMove.pawnFigure??state.pendingMove.figure}).length>0;}
 export function finishMove(state,seat){
   if(!canFinishMove(state,seat))throw Error('Сначала переместите духа.');
@@ -92,7 +141,7 @@ export function applyMove(state,seat,figure,move){
   consumeMushroom(next,pawn,move,seat);
   if(isWinningMove(state,seat,figure,move)){
     if(next.manualCommit){next.pendingMove=record;next.pendingWinner=seat;next.phase='commit';}
-    else{next.last=record;next.status='ended';next.phase='ended';next.winner=seat;next.reason='height';next.pendingMove=null;}
+    else{next.last=record;next.status='ended';next.phase='ended';next.winner=seat;next.reason='height';next.pendingMove=null;next.pendingPower=null;}
   }else{
     next.pendingMove=record;next.phase='build';
     dispatchPowerEvent('onMove',next,seat,{move:record});
@@ -105,20 +154,20 @@ export function applyMove(state,seat,figure,move){
 }
 export function applyBuild(state,seat,target,powerId=null){
   if(state.status!=='playing'||state.phase!=='build'||state.turn!==seat)throw Error('Сейчас нельзя строить.');
-  if(powerId!==null&&typeof powerId!=='string')throw Error('Неизвестная способность.');
-  const action=legalBuilds(state,seat).find(a=>a.target===target&&(a.powerId??null)===powerId);
+  if(powerId!==null)throw Error('Способность применяется отдельно от строительства.');
+  const action=legalBuilds(state,seat).find(a=>a.target===target);
   if(!action)throw Error('Недопустимое строительство или способность.');
   const next=structuredClone(state);
   runBuildAction(next,seat,action);dispatchPowerEvent('onBuild',next,seat,{action});
   next.pendingMove={...next.pendingMove,action,actions:[...(next.pendingMove.actions??[]),action]};
   if(next.manualCommit){
-    if(next.pendingMove.actions.length<(powerInfo(next,seat).power.maxBuilds??1)&&legalBuilds(next,seat).length)return next;
+    if(next.pendingMove.actions.filter(a=>a.kind!=='power').length<(powerInfo(next,seat).power.maxBuilds??1)&&legalBuilds(next,seat).length)return next;
     next.phase='commit';return next;
   }
   return finishTurn(next,seat);
 }
 export function canCommit(state,seat=state.turn){
-  return state.status==='playing'&&state.turn===seat&&(state.phase==='commit'||state.phase==='build'&&Boolean(state.pendingMove?.actions?.length));
+  return state.status==='playing'&&state.turn===seat&&(state.phase==='commit'||state.phase==='build'&&Boolean(state.pendingMove?.actions?.some(a=>a.kind!=='power')));
 }
 export function commitTurn(state,seat){
   if(!canCommit(state,seat))throw Error('Завершите ход перед подтверждением.');
@@ -135,7 +184,7 @@ function eliminate(state,seat){
 }
 function endIfOne(next,reason){
   const survivors=activeSeats(next);
-  if(survivors.length===1){next.status='ended';next.phase='ended';next.winner=survivors[0];next.reason=reason;next.pendingMove=null;delete next.pendingWinner;return true;}
+  if(survivors.length===1){next.status='ended';next.phase='ended';next.winner=survivors[0];next.reason=reason;next.pendingMove=null;next.pendingPower=null;delete next.pendingWinner;return true;}
   return false;
 }
 function advanceTurn(next,seat){
@@ -154,7 +203,7 @@ function advanceTurn(next,seat){
   }
 }
 function finishTurn(next,seat){
-  next.last=next.pendingMove;next.pendingMove=null;
+  next.last=next.pendingMove;next.pendingMove=null;next.pendingPower=null;
   if(next.pendingWinner!=null){next.winner=next.pendingWinner;delete next.pendingWinner;next.status='ended';next.phase='ended';next.reason='height';return next;}
   next.phase='move';dispatchPowerEvent('onTurnEnd',next,seat);endPawnTurn(next,seat);
   return advanceTurn(next,seat);
@@ -171,6 +220,6 @@ export function applyResignation(state,seat){
     return next;
   }
   if(seat!==state.turn)return next;
-  next.pendingMove=null;delete next.pendingWinner;
+  next.pendingMove=null;next.pendingPower=null;delete next.pendingWinner;
   next.phase='move';return advanceTurn(next,seat);
 }

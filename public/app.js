@@ -1,10 +1,11 @@
+import {createRemoteMotion} from './ui/remote-motion.js';
 import {CREATURES,effectsAt,powerInfo,occupiedBy,legalBuilds,moveBlockReason,controlledPawns,neutralSeat,pawnCount} from './rules.js';
 import {POWERS} from './powers/catalog.js';
 import {ART,buildingLabel,constructionLabel,constructionArt} from './art/catalog.js';
-import {createLobby,joinLobby,advanceRoom,roomAction} from './room-flow.js';
+import {createLobby,joinLobby,advanceRoom,roomAction,availableCharacters} from './room-flow.js';
 import {routeMarkers,routeEdges} from './art/route-markers.js';
 import {translate,normalizeLocale,LOCALE_KEY} from './i18n.js';
-import {createMovePreview,createBuildPreview,moveDisplayState} from './ui/move-preview.js';
+import {createMovePreview,createBuildPreview,createPowerPreview,moveDisplayState} from './ui/move-preview.js';
 import {actionablePawnTiles} from './ui/actionable-pawns.js';
 import {turnActions,targetingModel,targetIntent} from './ui/turn-actions.js';
 import {powerTray,playablePowerTargets} from './ui/power-tray.js';
@@ -62,7 +63,8 @@ let name='', secondName='', codeInput=invite,capacity=2;
 let session=null, room=null, state=null, revision=0, local=false, figure=null, selectedToken=null, pending=false, error='', timer=null, countdownTimer=null, serverOffset=0, connection='online', epoch=0, treeSeat=null, cardId=null;
 const SESSION_KEY='srub-v6-session';
 let restoreState=null,movePreview=null,tokenHint=null,inventoryKey=null,inventoryLayouts=[null,null];
-let announcementState=null;
+let announcementState=null,devMenuOpen=false;
+const remoteMotion=createRemoteMotion(matchRoot);
 const announcements=createAnnouncements(matchRoot,document,event=>{
   if(event.kind==='start')return t('Игра началась');
   if(event.kind==='placement')return placementAnnouncement(event,room?.players[event.seat]?.name??'',local||event.seat===session?.seat,t);
@@ -130,7 +132,7 @@ function playerStatus(p,i){
 }
 function pickPanel(seat){
   const p=room.players[seat],locked=p.ready||room.phase==='countdown';
-  return `<section class="selection-panel"><h3>${local?esc(p.name):t('Ваши персонажи')}</h3>${p.water?waterBalance(p.water,locale):''}<div class="god-picker arsenal">${p.unlocked.map(id=>{
+  return `<section class="selection-panel"><h3>${local?esc(p.name):t('Ваши персонажи')}</h3>${p.water?waterBalance(p.water,locale):''}<div class="god-picker arsenal">${availableCharacters(room,seat).map(id=>{
     const g=CREATURES[id],taken=(!room.progression||room.capacity===2)&&room.players.some((x,i)=>i!==seat&&x.god===id),chosen=p.god===id;
     return `<button type="button" class="god-choice ${chosen?'selected':''}" data-pick="${id}" data-seat="${seat}" aria-pressed="${chosen}" ${locked||taken||pending?'disabled':''}><div class="icon-art ${g.color}"><img src="${ART.pawn[id]}" alt=""></div><b>${t(g.name)}</b><small>${t(POWERS[g.powerId].name)}${taken?t(' · занят'):''}</small></button>`;
   }).join('')}</div><p class="power-preview">${p.god?esc(description(p.god)):t('Выберите одного из доступных персонажей.')}</p>
@@ -142,9 +144,11 @@ function renderRoomLobby(){
   app.innerHTML=`<section class="room-page">${roomToolbar()}${countdown?`<div class="countdown-box countdown-banner" role="status"><span>${t('Начало партии через')}</span><strong id="countdownNumber">${remainingSeconds()}</strong></div>`:''}<div class="room-layout"><div class="lobby-panel"><h2>${t('Выбор персонажей')}</h2><div class="selection-grid ${local?'local-picks':''}">${(local?displayOrder():[session.seat]).map(pickPanel).join('')}</div></div>
   <aside class="room-side"><div class="lobby-panel"><h3>${t('Участники')}</h3>${displayOrder().map(i=>playerStatus(room.players[i],i)).join('')}
   ${!local&&room.players.length<(room.capacity??2)?`<div class="room-invite"><p class="subtle">${t('Передайте код другим игрокам')}</p><strong>${esc(session.code)}</strong></div>`:''}
-  ${countdown?'':`<p class="subtle room-hint">${t('Партия начнётся, когда все игроки будут готовы.')}</p>`}</div></aside></div>
+  ${countdown?'':`<p class="subtle room-hint">${t('Партия начнётся, когда все игроки будут готовы.')}</p>`}</div>${!local&&session.seat===0?'<details class="lobby-panel dev-menu" id="devMenu" '+(devMenuOpen?'open':'')+'><summary>'+t('Режим разработчика')+'</summary><label><input type="checkbox" id="devCharacters" '+(room.devAllCharacters!==false?'checked':'')+' '+(pending||countdown?'disabled':'')+'> '+t('Разрешить всех персонажей')+'</label><p class="subtle">'+t('Не меняет открытых персонажей профиля.')+'</p></details>':''}</aside></div>
   ${connectionText()?'<p class="status-line" role="status">'+esc(connectionText())+'</p>':''}${error?'<p role="alert" class="error">'+esc(t(error))+'</p>':''}</section>`;
   bindRoomToolbar();
+  bind('devMenu','toggle',e=>{devMenuOpen=e.target.open;});
+  bind('devCharacters','change',e=>submit('devCharacters',{value:e.target.checked},0));
   for(const b of app.querySelectorAll('[data-pick]'))b.onclick=()=>{const seat=Number(b.dataset.seat),id=b.dataset.pick;submit('select',{god:room.players[seat].god===id?null:id},seat);};
   for(const b of app.querySelectorAll('[data-ready]'))b.onclick=()=>{const seat=Number(b.dataset.ready);submit('ready',{value:!room.players[seat].ready},seat);};
   bindTreeLinks();
@@ -269,7 +273,9 @@ async function poll(){
   try{
     const result=await request({op:'state',code:session.code,auth:session.auth});
     if(marker!==epoch||!session||local||pending)return;
-    const wasOffline=connection!=='online';if(accept(result)||wasOffline)render();
+    const wasOffline=connection!=='online';
+    const motion=result.revision>revision&&room?.phase==='game'&&result.room.phase==='game'?remoteMotion.capture(state,result.state,session.seat):[];
+    if(accept(result)||wasOffline){render();remoteMotion.play(motion);}
   }catch(e){
     if(marker!==epoch||pending)return;
     if(e.status===404||e.status===403){leave();error=e.message;render();return;}
@@ -281,8 +287,8 @@ async function submit(op,data={},actingSeat=null){
   // Commit the drop visually before removing its drag ghost. The server still
   // owns the real state, revision, turn and victory; inputs stay locked meanwhile.
   const seat=actingSeat??(local?state?.turn:session?.seat);
-  movePreview=op==='move'?createMovePreview(state,seat,data.figure,data.move,revision):op==='build'?createBuildPreview(state,seat,data.target,data.powerId??null,revision):null;
-  tokenHint=op==='build'&&data.powerId&&selectedToken?.powerId===data.powerId?{...selectedToken}:null;
+  movePreview=op==='move'?createMovePreview(state,seat,data.figure,data.move,revision):op==='build'?createBuildPreview(state,seat,data.target,data.powerId??null,revision):op==='power'?createPowerPreview(state,seat,data.figure,data.target,data.powerId,revision):null;
+  tokenHint=op==='power'&&data.powerId&&selectedToken?.powerId===data.powerId?{...selectedToken}:null;
   selectedToken=null;pending=true;error='';clearTimeout(timer);render();
   if(local){
     try{
@@ -303,7 +309,7 @@ async function submit(op,data={},actingSeat=null){
           const fresh=await request({op:'state',code:session.code,auth:session.auth});
           if(marker!==epoch)return false;accept(fresh);
           // Safe, explicit lobby intents may retry after a concurrent change.
-          if(attempt<2&&['select','ready','rematch','leave','unlock'].includes(op))continue;
+          if(attempt<2&&['select','ready','rematch','leave','unlock','devCharacters'].includes(op))continue;
         }else if(!e.status||e.status>=500){
           try{const fresh=await request({op:'state',code:session.code,auth:session.auth});if(marker===epoch)accept(fresh);}catch{connection='offline';}
         }
@@ -511,7 +517,8 @@ function openPowerInfo(seat){
   bind('closeAbility','click',()=>dialog.close());dialog.showModal();
 }
 function optionName(action,c){
-  if(action.op==='build')return t(action.powerId?POWERS[action.powerId].actionLabel:constructionLabel(c));
+  if(action.op==='power')return t(POWERS[action.powerId].actionLabel);
+  if(action.op==='build')return t(constructionLabel(c));
   if(action.winning)return t('Вселиться — победа');
   return t(action.op==='place'?'Поставить духа':'Можно перейти');
 }
@@ -522,7 +529,7 @@ function towerHTML(c){
 function tileHTML(id,c,ours,model,lastMarkers,displayState,actionableTiles){
   const owner=occupiedBy(displayState,id),g=owner?(owner.seat===neutralSeat(displayState)?{color:'charcoal',name:'Угольный дух'}:CREATURES[state.players[owner.seat].god]):null;
   const options=model.targets.get(id)??[];
-  const canPlace=options.some(a=>a.op==='place'),canMove=options.some(a=>a.op==='move'),canBuild=options.some(a=>a.op==='build');
+  const canPlace=options.some(a=>a.op==='place'),canMove=options.some(a=>a.op==='move'),canBuild=options.some(a=>a.op==='build'||a.op==='power');
   const controlled=controlledAt(state,id),selectable=ours&&state.phase==='move'&&Boolean(controlled);
   const actionable=actionableTiles.has(id),immobile=selectable&&!actionable;
   const effectList=effectsAt(displayState,id),effect=effectList[0];
@@ -550,7 +557,7 @@ function pawnTurnControls(authoritative,displayState,viewerSeat,canAct,historyLe
   </div>`;
 }
 function renderGame(){
-  hoverCard.reset();clearDrag();
+  remoteMotion.clear();hoverCard.reset();clearDrag();
   const canAct=canInteract(),allBuildActions=canAct?legalBuilds(state):[];
   if(canAct&&state.phase==='move'&&state.pendingMove)figure=state.pendingMove.figure;
   const options=turnActions(state,canAct,figure,allBuildActions);
@@ -570,7 +577,8 @@ function renderGame(){
     const id=tile.dataset.cell,owner=controlledAt(state,id);
     tile.onclick=()=>{
       if(!canAct||pending||performance.now()<suppressClickUntil)return;
-      if(state.phase==='move'&&owner){figure=owner.actionFigure;error='';renderGame();}
+      if(selectedToken&&model.targets.has(id))selectTarget(model.targets,id);
+      else if(state.phase==='move'&&owner){figure=owner.actionFigure;error='';renderGame();}
       else if(model.targets.has(id))selectTarget(model.targets,id);
       else if(selectedToken){selectedToken=null;error='';renderGame();}
       else if(state.phase==='move'&&figure!==null){error=moveBlockReason(state,state.turn,figure,id)??'';renderGame();}
@@ -610,7 +618,7 @@ bind('closeMatchSettings','click',()=>$('matchSettingsDialog').close());
 bind('matchFullscreen','click',()=>{if(room?.phase!=='game')return;$('matchSettingsDialog').close();clearDrag();void boardFocus.toggle();});
 bind('matchRules','click',()=>{$('matchSettingsDialog').close();dlg.showModal();});
 bind('resign','click',()=>{if(room?.phase==='game'&&!pending){$('matchSettingsDialog').close();$('resignDialog').showModal();}});
-function render(){renderRulesPowers(local?Object.keys(CREATURES):(room?.players[session?.seat]?.unlocked??STARTER_IDS));hoverCard.reset();clearDrag();clearInterval(countdownTimer);if(room?.phase!=='game'){boardFocus.leaveMatch();for(const id of ['abilityDialog','resignDialog','matchSettingsDialog'])if($(id)?.open)$(id).close();if(app.querySelector('.board-first-game')&&dlg.open)dlg.close();}if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(['lobby','results'].includes(room.phase)&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(room.phase==='results')renderResults();else if(room.phase==='game')renderGame();else renderRoomLobby();syncAnnouncements();}
+function render(){remoteMotion.clear();renderRulesPowers(local?Object.keys(CREATURES):(room?availableCharacters(room,session?.seat):STARTER_IDS));hoverCard.reset();clearDrag();clearInterval(countdownTimer);if(room?.phase!=='game'){boardFocus.leaveMatch();for(const id of ['abilityDialog','resignDialog','matchSettingsDialog'])if($(id)?.open)$(id).close();if(app.querySelector('.board-first-game')&&dlg.open)dlg.close();}if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(['lobby','results'].includes(room.phase)&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(room.phase==='results')renderResults();else if(room.phase==='game')renderGame();else renderRoomLobby();syncAnnouncements();}
 bind('cancelResign','click',()=>$('resignDialog').close());
 bind('confirmResign','click',()=>{const d=$('resignDialog');d.close();if(room?.phase==='game'&&!pending)void submit('resign');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&!local)poll();else clearTimeout(timer);});
