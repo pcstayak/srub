@@ -12,6 +12,14 @@ export const ART = Object.freeze({
 });
 
 
+// Reusable opponent plaques follow the wooden doll's palette, not the seat.
+export const OPPONENT_TABLET_MATERIALS=Object.freeze({
+  amber:'clay',honey:'clay',teal:'slate',charcoal:'ash',redwood:'redwood',
+});
+export function opponentTabletMaterial(pawnColor){
+  return Object.hasOwn(OPPONENT_TABLET_MATERIALS,pawnColor)?OPPONENT_TABLET_MATERIALS[pawnColor]:'ash';
+}
+
 // The engine's original height and roof fields are retained for saved/online
 // matches. Here "roof" is presented as a permanently ruined house.
 export function buildingLabel(cell){

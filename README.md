@@ -1,9 +1,9 @@
-# Srub / Сруб — v0.7.4
+# Srub / Сруб — v0.7.5
 
 An original, small Russian/English 2–4 player strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The current rules, design decisions and outstanding plans are recorded in [DESIGN.md](DESIGN.md) and [ROADMAP.md](ROADMAP.md).
 
-## Current rules and interface (v0.7.4)
+## Current rules and interface (v0.7.5)
 
 - Four pawns on the original 19 hexes: two each in 1v1, one each plus a shared charcoal pawn for three players, one each for four players. The starting player places the charcoal pawn last; the current controller uses their own patron power. Only a player’s own doll may win by climbing from level 2 to level 3; the shared and possessed dolls must complete an ordinary turn.
 - Six singular patrons exist. Домовой / Оберег, Леший / Бурелом, Волколак / Волчий шаг (up to two movements with the same pawn without revisiting a tile), Волат / Исполинская сила (up to two builds with the same pawn on different tiles), Знахарка / Боровик, Ведьма / Мухомор. Online profiles begin with Домовой and Леший; permanent unlocks remain in the tree. For playtesting, all six are selectable by default; the host can turn off Developer mode → Allow all characters. Local practice has all six. The last two have two mushroom tokens each, expiring at the start of the planter’s next turn if unconsumed. Occupied tiles may consume them immediately.
@@ -20,6 +20,8 @@ All reserve tokens are additional actions before movement, between movement and 
 Opponent turn banners name the active player. On supported devices, the online player receives one short vibration when their turn or placement begins. Selecting a multi-move doll shows all reachable destinations (double dots indicate two-step paths); click or drag directly to one. The shortest legal route is chosen with a stable direction-order tie break. Undo and movement counts remain stepwise; alternate routes can be taken manually.
 
 A persistent status line beneath the opponent plaques names the active player and shows placement progress or the current turn and action. It is visible to every player. Victory is announced on the final board with a short animated plaque, Rematch and Leave; all online players must vote to rematch. The winner’s earned water is shown without detailed statistics. Fullscreen remains active until leaving the board. Local rematch needs one click.
+
+Opponent plaques reuse the four existing illustrated tablet materials, selected by the patron’s doll palette rather than seat index. Golden dolls use clay, green dolls use slate, dark-brown dolls use ash wood, and red-brown dolls use redwood. The viewer’s own birch tablet and duplicate-patron collars remain unchanged.
 
 The sections below document earlier versions and are retained as release history.
 

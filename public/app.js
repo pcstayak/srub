@@ -1,7 +1,7 @@
 import {createRemoteMotion} from './ui/remote-motion.js';
 import {CREATURES,effectsAt,powerInfo,occupiedBy,legalBuilds,moveBlockReason,controlledPawns,neutralSeat,pawnCount} from './rules.js';
 import {POWERS} from './powers/catalog.js';
-import {ART,buildingLabel,constructionLabel,constructionArt} from './art/catalog.js';
+import {ART,buildingLabel,constructionLabel,constructionArt,opponentTabletMaterial} from './art/catalog.js';
 import {createLobby,joinLobby,advanceRoom,roomAction,availableCharacters} from './room-flow.js';
 import {routeMarkers,routeEdges} from './art/route-markers.js';
 import {translate,normalizeLocale,LOCALE_KEY} from './i18n.js';
@@ -495,7 +495,7 @@ function matchPlayer(p,i,inventory,options,position,displayState=state){
 function matchOpponents(seats){
   return `<div class="opponent-row">${seats.map(i=>{
     const p=state.players[i],g=CREATURES[p.god],active=['placing','playing'].includes(state.status)&&state.turn===i;
-    return `<button class="opponent-tablet material-${i} ${active?'active':''} ${state.eliminated?.includes(i)?'eliminated':''}" data-hover-card="faction" data-hover-seat="${i}" aria-label="${esc(p.name+' · '+t(g.name)+(active?' · '+t('Сейчас ходит'):''))}"><span class="match-avatar"><img src="${ART.avatar[p.god]??ART.portrait[p.god]}" alt="">${seatBadge(state,i)}</span><span class="match-identity"><b>${esc(p.name)}</b><small>${esc(t(g.name))}</small></span></button>`;
+    return `<button class="opponent-tablet material-${opponentTabletMaterial(g.color)} ${active?'active':''} ${state.eliminated?.includes(i)?'eliminated':''}" data-hover-card="faction" data-hover-seat="${i}" aria-label="${esc(p.name+' · '+t(g.name)+(active?' · '+t('Сейчас ходит'):''))}"><span class="match-avatar"><img src="${ART.avatar[p.god]??ART.portrait[p.god]}" alt="">${seatBadge(state,i)}</span><span class="match-identity"><b>${esc(p.name)}</b><small>${esc(t(g.name))}</small></span></button>`;
   }).join('')}</div>`;
 }
 function matchHoverContent(el){
