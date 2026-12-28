@@ -4,6 +4,7 @@ import {ART,buildingLabel,constructionLabel} from './art/catalog.js';
 import {createLobby,joinLobby,advanceRoom,roomAction} from './room-flow.js';
 import {routeMarkers,routeEdges} from './art/route-markers.js';
 import {translate,normalizeLocale,LOCALE_KEY} from './i18n.js';
+import {createMovePreview,moveDisplayState} from './ui/move-preview.js';
 const DEMO=false; // Standalone demo build sets this to true.
 const app=document.getElementById('app');
 const dlg=document.getElementById('rulesDialog');
@@ -35,7 +36,7 @@ const invite=new URLSearchParams(location.search).get('code')?.toUpperCase()??''
 let name='', secondName='', codeInput=invite;
 let session=null, room=null, state=null, revision=0, local=false, figure=null, powerMode=false, pending=false, error='', timer=null, countdownTimer=null, serverOffset=0, connection='online', epoch=0, treeSeat=null;
 const SESSION_KEY='srub-v6-session';
-let restoreState=null;
+let restoreState=null,movePreview=null;
 function storeSession(){try{if(session)localStorage.setItem(SESSION_KEY,JSON.stringify(session));else localStorage.removeItem(SESSION_KEY);}catch{}}
 function resetSelection(){figure=null;powerMode=false;}
 function charges(info){return info?.remaining===null?'∞':`${info?.remaining??0}/${info?.maxUses??0}`;}
@@ -164,22 +165,25 @@ async function poll(){
   clearTimeout(timer);const marker=epoch;polling=true;
   try{
     const result=await request({op:'state',code:session.code,auth:session.auth});
-    if(marker!==epoch||!session||local)return;
+    if(marker!==epoch||!session||local||pending)return;
     const wasOffline=connection!=='online';if(accept(result)||wasOffline)render();
   }catch(e){
-    if(marker!==epoch)return;
+    if(marker!==epoch||pending)return;
     if(e.status===404||e.status===403){leave();error=e.message;render();return;}
     if(connection!=='offline'){connection='offline';render();}
   }finally{polling=false;if(marker===epoch)schedule();}
 }
 async function submit(op,data={},actingSeat=null){
   if(pending)return false;
+  // Commit the drop visually before removing its drag ghost. The server still
+  // owns the real state, revision, turn and victory; inputs stay locked meanwhile.
+  movePreview=op==='move'?createMovePreview(state,actingSeat??(local?state.turn:session.seat),data.figure,data.move,revision):null;
   pending=true;error='';clearTimeout(timer);render();
   if(local){
     try{
       room=roomAction(room,actingSeat??state?.turn??0,op,data);
       state=room.game;revision++;resetSelection();if(room.phase!=='results')treeSeat=null;return true;
-    }catch(e){error=e.message;return false;}finally{pending=false;render();}
+    }catch(e){error=e.message;return false;}finally{pending=false;movePreview=null;render();}
   }
   const marker=epoch;
   try{
@@ -201,10 +205,10 @@ async function submit(op,data={},actingSeat=null){
       }
     }
   }catch(e){if(marker===epoch)error=e.message;return false;}
-  finally{if(marker===epoch){pending=false;render();schedule();}}
+  finally{if(marker===epoch){pending=false;movePreview=null;render();schedule();}}
 }
 function leave(){
-  restoreState=null;epoch++;clearTimeout(timer);clearInterval(countdownTimer);session=null;room=null;state=null;local=false;pending=false;revision=0;treeSeat=null;serverOffset=0;resetSelection();storeSession();error='';connection='online';codeInput='';
+  restoreState=null;movePreview=null;epoch++;clearTimeout(timer);clearInterval(countdownTimer);session=null;room=null;state=null;local=false;pending=false;revision=0;treeSeat=null;serverOffset=0;resetSelection();storeSession();error='';connection='online';codeInput='';
   if(location.search)history.replaceState(null,'',location.pathname);
 }
 async function exitRoom(){
@@ -260,10 +264,9 @@ document.addEventListener('pointerup',e=>{
   const d=drag;if(!d.active){clearDrag();return;}
   const hovered=tileAtPoint(e)?.dataset.cell,target=dragTarget(e)?.dataset.cell;
   suppressClickUntil=performance.now()+350;
-  clearDrag();
-  if(d.revision!==revision||pending)return;
+  if(d.revision!==revision||pending){clearDrag();return;}
   if(target)submit('move',{figure:d.owner.figure,move:target});
-  else{figure=d.owner.figure;error=hovered&&hovered!==d.source.dataset.cell?moveBlockReason(state,state.turn,figure,hovered)??'':'';renderGame();}
+  else{clearDrag();figure=d.owner.figure;error=hovered&&hovered!==d.source.dataset.cell?moveBlockReason(state,state.turn,figure,hovered)??'':'';renderGame();}
 });
 document.addEventListener('pointercancel',clearDrag);
 window.addEventListener('blur',clearDrag);
@@ -276,8 +279,8 @@ function towerHTML(c){
   if(!c.height)return '';
   return `<img class="tower" src="${ART.building[c.roof?'roof':c.height]}" alt="" aria-hidden="true" draggable="false">`;
 }
-function tileHTML(id,c,ours,placements,moves,actions,lastMarkers){
-  const owner=occupiedBy(state,id),g=owner?CREATURES[state.players[owner.seat].god]:null;
+function tileHTML(id,c,ours,placements,moves,actions,lastMarkers,displayState){
+  const owner=occupiedBy(displayState,id),g=owner?CREATURES[state.players[owner.seat].god]:null;
   const canPlace=ours&&placements.includes(id);
   const selectable=ours&&state.phase==='move'&&owner?.seat===state.turn;
   const immobile=selectable&&legalMoves(state,state.turn,owner.figure).length===0;
@@ -286,7 +289,7 @@ function tileHTML(id,c,ours,placements,moves,actions,lastMarkers){
   const win=canMove&&isWinningMove(state,state.turn,figure,id);
   const selected=selectable&&owner.figure===figure;
   const markers=lastMarkers.get(id)??[],built=markers.some(m=>m.kind==='build');
-  const justMoved=state.pendingMove?.move===id;
+  const justMoved=displayState.pendingMove?.move===id;
   const classes=['tile',c.roof?'roofed':'',selectable?'selectable':'',immobile?'immobile':'',canPlace?'placeable':'',canMove?'legal':'',canBuild?'buildable':'',win?'winning':'',selected?'selected':'',justMoved?'moving-figure':'',built?'last-build':'',effect?'effect-'+effect.kind:'',powerAction?'power-target':''].filter(Boolean).join(' ');
   const label=[t(buildingLabel(c)),g?t(g.name)+' '+(owner.figure+1):'',canPlace?t('Поставить духа'):'',selectable?(immobile?t('Дух не может перейти'):t('Выбрать духа')):'',canMove?(win?t('Вселиться — победа'):t('Можно перейти')):'',canBuild?(powerAction?t(powerAction.actionLabel):t(constructionLabel(c))):'',...effectList.map(e=>t(e.label)),built?t('Последнее действие строительства'):''].filter(Boolean).join(', ');
   const actionIcon=canPlace?'＋':canBuild?(powerAction?powerAction.icon:c.height===3?'×':c.height===2?'⌂':'+'):canMove?(win?'★':'•'):'';
@@ -305,7 +308,9 @@ function renderGame(){
   const actions=allActions.filter(a=>powerMode?a.powerId===power?.id:!a.powerId);
   const displayInfo=powerInfo(state,local?state.turn:session.seat);
   const activePlayer=state.players[state.turn],last=state.pendingMove??state.last;
-  const lastMarkers=routeMarkers(last),edges=routeEdges(last);
+  const displayState=moveDisplayState(state,revision,movePreview);
+  const displayLast=displayState.pendingMove??displayState.last;
+  const lastMarkers=routeMarkers(displayLast),edges=routeEdges(displayLast);
   const reason={height:t('Дух вселился в готовую избу со второго яруса.'),blocked:t('У соперника не осталось допустимых ходов.'),resign:t('Соперник сдался.')}[state.reason]||'';
   let heading='',instruction='';
   if(state.status==='ended'){heading=endText();instruction=t(reason);}
@@ -318,7 +323,7 @@ function renderGame(){
   const powerControls=ours&&state.phase==='build'?`<div class="power-controls" aria-label="${t('Вид строительства')}"><button id="normalMode" class="mode-button ${!powerMode?'mode-active':''}" aria-pressed="${!powerMode}" ${pending?'disabled':''}>${t('Строительство')}</button><button id="powerMode" class="mode-button ${powerMode?'mode-active power-active':''}" aria-pressed="${powerMode}" ${!hasPower||pending?'disabled':''}>${power.icon} ${t(power.name)} <span class="mode-charges">${charges(info)}</span></button></div>`:'';
   app.innerHTML=`<section class="game"><div class="game-top"><div><span class="game-kicker">${state.status==='placing'?t('Расстановка духов'):state.status==='ended'?t('Партия завершена'):t('Ход ')+state.turnNumber}</span></div><div class="game-meta"><span><span class="status-dot ${connection==='offline'?'offline':''}"></span>${local?t('Локально'):connection==='offline'?t('Нет связи'):t('Онлайн')}</span>${!local?`<span class="code-chip">${esc(session.code)}</span>`:''}<button class="quiet danger" id="resign" ${pending?'disabled':''}>${t('Сдаться')}</button></div></div>
   <div class="layout">
-    <div class="board-wrap ${pending?'busy':''}"><div class="mobile-turn"><b>${esc(heading)}</b><span class="${error&&!status?'move-error':''}">${esc(status||t(error)||instruction)}</span></div><div class="board-stage"><div class="board" aria-label="${t('Игровое поле')}">${Object.entries(state.board).map(([id,c])=>tileHTML(id,c,canAct,placements,moves,actions,lastMarkers)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div></div></div>${powerControls}</div>
+    <div class="board-wrap ${pending?'busy':''}"><div class="mobile-turn"><b>${esc(heading)}</b><span class="${error&&!status?'move-error':''}">${esc(status||t(error)||instruction)}</span></div><div class="board-stage"><div class="board" aria-label="${t('Игровое поле')}">${Object.entries(state.board).map(([id,c])=>tileHTML(id,c,canAct,placements,moves,actions,lastMarkers,displayState)).join('')}<div class="route-edges" aria-hidden="true">${edges.map(edge=>`<span class="route-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}" style="left:${edge.x}%;top:${edge.y}%;--edge-angle:${edge.angle}deg"></span>`).join('')}</div></div></div>${powerControls}</div>
     <aside class="sidebar">${state.players.map(makePlayer).join('')}<div class="control"><h3 class="${state.status==='ended'?'finished':''}">${esc(heading)}</h3><p>${esc(instruction)}</p>${progress}${status?`<p class="status-line" role="status">${esc(status)}</p>`:''}${error?`<p class="error" role="alert">${esc(t(error))}</p>`:''}</div>
     <div class="power player-ability"><div class="ability-title"><b>${displayInfo.power.icon} ${t(displayInfo.power.name)}</b><span>${charges(displayInfo)}</span></div><p>${t(displayInfo.power.description)}</p></div><div class="power"><b>${t('Победа — готовая изба')}</b><p>${t('Вселитесь в готовую избу (уровень 3), перейдя в неё со второго яруса. Постройки общие.')}</p></div>${lastText?`<div class="turn-note">${state.pendingMove?t('Текущий ход'):t('Последний ход')}: ${lastText}</div>`:''}</aside>
   </div></section>`;

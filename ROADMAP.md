@@ -1,11 +1,11 @@
 # Srub / Сруб — project roadmap
 
-## Current baseline (v0.6.2)
+## Current baseline (v0.6.3)
 - [x] 19 hexes, free alternating placement, random first player, direct move/build, immediate height victory, ruined-house blockers.
 - [x] Russian interface, drag-and-drop, room code, remote state synchronization.
 - [x] Approve and implement powers: Домовой — Оберег; Леший — Бурелом (temporary, blocks movement and construction). Both currently have two uses each. Usage limits live on individual power definitions, not in a global rule. Each creature has exactly one power; the separate catalog/module assignment is configurable.
 - [ ] Play-test and balance the two powers.
-- [ ] Verify the Vercel production deployment.
+- [x] Verify the Vercel production deployment.
 - [x] v0.5: original birch-forest backdrop, WebP pawn, building and status-effect sprites; responsive interactive hex grid and light autumn-themed UI.
 - [x] v0.5.1: first and second timber levels, finished house, burned-out ruin; victory is entering a finished house from level 2 (unchanged engine rules).
 - [x] v0.5.2: hide pawn/height/ruin labels, show invalid-move explanations, verify neutral construction and opponent-warded house victory for both spirits.
@@ -18,6 +18,8 @@
 - [x] v0.6.1: renamed to Srub / Сруб; independent Russian and English language selection across all screens.
 
 - [x] v0.6.2: production placement conflict fix; use metadata ETag before consistent body read and safely retry CAS conflicts.
+
+- [x] v0.6.3: instant visual pawn placement while a move is being validated; rollback only on rejection, no gameplay changes.
 
 ## Future milestone: Древо персонажей — крона и корни
 **Status: preview entry point and starter arsenal implemented in v0.6; persistent profiles, rewards and graph unlocks remain deferred pending design approval.**

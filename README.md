@@ -1,4 +1,4 @@
-# Srub / Сруб — v0.6.2
+# Srub / Сруб — v0.6.3
 
 An original, small Russian/English 1v1 strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The base mechanics are unchanged; v0.6 revises Оберег and adds a full room lifecycle.
@@ -93,6 +93,8 @@ See «Правила игры» in the app.
 Add a new module, register it, and set a creature's powerId. For the build-phase API, special candidates must have unique targets per power; more elaborate multi-step abilities may need an extension to the UI/phase model. Use `npm test` for rule, modular-reassignment, usage-limit, expiration and service regressions. `node scripts/build-demo.mjs` bundles the same module graph into the standalone HTML with esbuild.
 
 ## Interaction
+
+A legal drop or click immediately draws the moving spirit at its destination while the server confirms the action. The preview is presentation-only and tied to the submitted revision; further moves and building remain disabled until confirmation. A rejected move restores the authoritative position.
 
 - Click an empty highlighted hex during placement.
 - Click a spirit, then a highlighted destination; or drag a spirit directly onto a legal hex. Both mouse and touch dragging are supported.

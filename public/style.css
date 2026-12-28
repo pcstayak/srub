@@ -146,7 +146,7 @@ dialog::backdrop{background:#332a23a3}.dialog-top{display:flex;justify-content:s
   .lobby{grid-template-columns:1fr;gap:16px;padding:25px 0}.lobby-map{display:none}.intro-description{font-size:16px;margin:0}.motif{margin:12px 0}.lobby-panel{padding:17px}.icon-art{height:80px}
   .game{padding-top:16px}.game-top{margin-bottom:9px}.game-top h2{font-size:20px}.game-kicker{font-size:11px;margin-top:3px}.game-meta{font-size:10px;gap:5px}.game-meta .quiet{font-size:11px;padding:6px}.game-meta .status-dot{display:none}.game-meta .code-chip{padding:5px}
   .layout{display:flex;flex-direction:column;gap:10px}.board-wrap{width:100%}.board-stage{aspect-ratio:1}.board{width:95%}.mobile-turn{display:flex;flex-direction:column;gap:3px;padding:10px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
-  .mobile-turn b{font-size:19px}.mobile-turn span{font:12px/1.35 Arial,sans-serif;color:var(--muted)}
+  .mobile-turn b{font-size:19px}.mobile-turn span{min-height:2.7em;font:12px/1.35 Arial,sans-serif;color:var(--muted)}
   .mode-button{font-size:12px;min-height:39px;padding:5px;gap:5px}.mode-charges{font-size:10px}.power-controls{padding:5px}
   .legend{font-size:10px;gap:7px;padding:7px 5px}.legend i{width:10px;height:10px}
   .last-markers{width:clamp(14px,23%,18px);right:7%;gap:2px}.legend .last-key img{width:12px;height:12px}.tile.placeable .action-marker{font-size:13px}.tile.legal .action-marker{font-size:22px}
