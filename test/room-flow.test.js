@@ -48,12 +48,12 @@ test('closing the room prevents additional participants or gameplay',()=>{
  assert.throws(()=>joinLobby(f,'C'));assert.throws(()=>ready(f,1));
 });
 
-test('winning move transitions immediately to results, increments score and requires no build',()=>{
+test('winning move transitions to results on commit, increments score and requires no build',()=>{
  let f=advanceRoom(ready(ready(picked(),0),1),3100);
  for(const target of ['2,0','-2,0','1,1','-1,-1'])f=roomAction(f,f.game.turn,'place',{target},3200);
  f.game.board['2,0'].height=2;f.game.board['1,0'].height=3;
  f=roomAction(f,1,'move',{figure:0,move:'1,0'},3300);
- assert.equal(f.phase,'results');assert.equal(f.result.reason,'height');assert.equal(f.result.winner,1);
+ assert.equal(f.game.phase,'commit');f=roomAction(f,1,'commit',{},3301);assert.equal(f.phase,'results');assert.equal(f.result.reason,'height');assert.equal(f.result.winner,1);
  assert.equal(f.result.stats[1].moves,1);assert.equal(f.result.stats[1].builds,0);
  assert.deepEqual(f.score,[0,1]);
  assert.throws(()=>roomAction(f,1,'build',{target:'2,0'}));

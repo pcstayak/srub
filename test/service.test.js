@@ -39,7 +39,10 @@ test('online room: auth, selection, ready countdown, simultaneous requests, sync
  const action=legalBuilds(h.state).find(a=>!a.powerId);
  assert.equal((await send('build',start,h.revision,{target:action.target,powerId:'unknown'})).status,400);
  h=(await send('build',start,h.revision,{target:action.target})).body;
- assert.equal(h.state.turn,1-start);assert.equal(h.room.stats[start].builds,1);
+ assert.equal(h.state.phase,'commit');assert.equal(h.room.stats[start].builds,1);
+ const draft=h.state;h=(await send('undo',start,h.revision)).body;assert.equal(h.state.phase,'build');assert.equal(h.room.stats[start].builds,0);assert.deepEqual((await send('state',1-start)).body.state,h.state);
+ h=(await send('build',start,h.revision,{target:action.target})).body;assert.deepEqual(h.state,draft);
+ h=(await send('commit',start,h.revision)).body;assert.equal(h.state.turn,1-start);
  const mover=1-start;h=(await send('resign',mover,h.revision)).body;assert.equal(h.room.result.winner,start);
  assert.equal(h.room.score[start],1);assert.equal(h.room.phase,'results');
  assert.equal((await send('resign',mover,h.revision)).status,400);

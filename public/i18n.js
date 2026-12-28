@@ -3,6 +3,11 @@
 export const LOCALES=Object.freeze(['ru','en']);
 export const LOCALE_KEY='srub-language';
 export const EN=Object.freeze({
+  'Отменить действие':'Undo action',
+  'Завершить ход':'End turn',
+  'Завершите ход перед подтверждением.':'Complete the turn before confirming.',
+  'Сейчас ход соперника.':'It is the opponent’s turn.',
+  'Нет действий для отмены.':'No actions to undo.',
   "Домовой":"Domovoi",
   "Дамавік · хранитель дома":"Damavik · guardian of the home",
   "Домовой у порога избы с оберегом в руке":"Domovoi at the threshold of a log house holding a charm",

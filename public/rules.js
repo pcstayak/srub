@@ -4,9 +4,9 @@ import {DIRS,key,adjacent,createBoard,occupiedBy,heights,actionAt} from './engin
 import {effectsAt,isBlockedByEffect,expireEffects} from './engine/status-effects.js';
 import {createPowerStates,powerInfo,enumerateBuildActions,modifyMoveOptions,runBuildAction,dispatchPowerEvent} from './engine/power-engine.js';
 export {CREATURES,DIRS,key,adjacent,createBoard,occupiedBy,heights,actionAt,effectsAt,powerInfo};
-export function newGame(players,startSeat=0){
+export function newGame(players,startSeat=0,{manualCommit=false}={}){
   if(startSeat!==0&&startSeat!==1)throw Error('Недопустимый первый игрок.');
-  return {board:createBoard(),positions:[[],[]],players,powerStates:createPowerStates(players),effects:[],startSeat,turn:startSeat,turnNumber:1,winner:null,last:null,pendingMove:null,placementCount:0,status:players.length===2?'placing':'waiting',phase:'placement'};
+  return {manualCommit,board:createBoard(),positions:[[],[]],players,powerStates:createPowerStates(players),effects:[],startSeat,turn:startSeat,turnNumber:1,winner:null,last:null,pendingMove:null,placementCount:0,status:players.length===2?'placing':'waiting',phase:'placement'};
 }
 export function legalPlacements(state,seat=state.turn){
   if(state.status!=='placing'||state.turn!==seat||state.positions[seat].length>=2)return [];
@@ -84,7 +84,7 @@ export function applyMove(state,seat,figure,move){
   next.positions[seat][figure]=move;
   const record={seat,figure,from,move,path:[from,move],action:null,turnNumber:state.turnNumber};
   if(isWinningMove(state,seat,figure,move)){
-    next.last=record;next.status='ended';next.phase='ended';next.winner=seat;next.reason='height';next.pendingMove=null;
+    if(next.manualCommit){next.pendingMove=record;next.pendingWinner=seat;next.phase='commit';}else{next.last=record;next.status='ended';next.phase='ended';next.winner=seat;next.reason='height';next.pendingMove=null;}
   }else{
     next.pendingMove=record;next.phase='build';
     dispatchPowerEvent('onMove',next,seat,{move:record});
@@ -99,8 +99,24 @@ export function applyBuild(state,seat,target,powerId=null){
   const next=structuredClone(state);
   runBuildAction(next,seat,action);
   dispatchPowerEvent('onBuild',next,seat,{action});
-  next.last={...next.pendingMove,action};next.pendingMove=null;next.phase='move';
-  dispatchPowerEvent('onTurnEnd',next,seat);
+  next.pendingMove={...next.pendingMove,action,actions:[...(next.pendingMove.actions??[]),action]};
+  if(next.manualCommit){next.phase='commit';return next;}
+  return finishTurn(next,seat);
+}
+export function canCommit(state,seat=state.turn){
+  return state.status==='playing'&&state.turn===seat&&state.phase==='commit';
+}
+export function commitTurn(state,seat){
+  if(!canCommit(state,seat))throw Error('Завершите ход перед подтверждением.');
+  return finishTurn(structuredClone(state),seat);
+}
+function finishTurn(next,seat){
+  next.last=next.pendingMove;next.pendingMove=null;
+  if(next.pendingWinner!=null){
+    next.winner=next.pendingWinner;delete next.pendingWinner;
+    next.status='ended';next.phase='ended';next.reason='height';return next;
+  }
+  next.phase='move';dispatchPowerEvent('onTurnEnd',next,seat);
   next.turn=1-seat;next.turnNumber++;
   expireEffects(next);
   dispatchPowerEvent('onTurnStart',next,next.turn);

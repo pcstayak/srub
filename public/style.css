@@ -526,3 +526,7 @@ body:has(.lobby) .header-actions .language-switch{display:flex}
 .opponent-tablet.active,.match-player.active .match-avatar{outline:3px solid #2e2923;outline-offset:2px}
 .opponent-tablet.eliminated{opacity:.48;filter:grayscale(1)}
 .match-player.tray-bottom{width:79%;padding-inline:2.3%}
+.turn-controls{display:flex;align-items:center;gap:3px;flex-shrink:0}
+.turn-control{width:clamp(23px,5cqw,36px);height:clamp(23px,5cqw,36px);display:grid;place-items:center;padding:0;background:#d9bc90;border:2px solid #544433;border-radius:50%;font:700 1.2rem var(--display);color:#241e18;box-shadow:1px 2px 0 #6e5943}
+.turn-control:disabled{opacity:.35;filter:grayscale(.6);box-shadow:none}
+.turn-control img{width:100%;height:100%;object-fit:contain}

@@ -1,4 +1,4 @@
-import {CREATURES,effectsAt,powerInfo,occupiedBy,legalBuilds,moveBlockReason} from './rules.js';
+import {CREATURES,effectsAt,powerInfo,occupiedBy,legalBuilds,moveBlockReason,canCommit} from './rules.js';
 import {POWERS} from './powers/catalog.js';
 import {ART,buildingLabel,constructionLabel,constructionArt} from './art/catalog.js';
 import {createLobby,joinLobby,advanceRoom,roomAction} from './room-flow.js';
@@ -427,6 +427,7 @@ function matchPlayer(p,i,inventory,options,position,displayState=state){
     ${tabletPawns(displayState,i)}
     ${playerEffectsAt(displayState,i).length?`<div class="tablet-statuses" aria-label="${esc(t('Эффекты'))}">${playerEffectsAt(displayState,i).map((e,index)=>`<button type="button" class="tablet-status" data-hover-card="player-status" data-hover-seat="${i}" data-hover-effect="${index}" aria-label="${esc(t(e.label))}">${statusIcon(e)}</button>`).join('')}</div>`:''}
     <div class="token-reserve" role="group" aria-label="${esc(powerLabel)}">${tokenList}</div>
+    ${state.manualCommit&&active&&state.status==='playing'?`<div class="turn-controls"><button class="turn-control" id="undoTurn" aria-label="${t('Отменить действие')}" title="${t('Отменить действие')}" ${!canInteract()||!room.history?.length?'disabled':''}>↶</button><button class="turn-control" id="commitTurn" aria-label="${t('Завершить ход')}" title="${t('Завершить ход')}" ${!canInteract()||!canCommit(state,i)?'disabled':''}>✓</button></div>`:''}
     ${position==='bottom'?`<button type="button" id="matchSettings" class="match-settings-toggle ${!local&&connection==='offline'?'offline':''}" aria-label="${esc(t('Управление игрой'))}" title="${esc(t('Управление игрой'))}" aria-haspopup="dialog"><img alt="" draggable="false" src="/assets/match-settings.webp"></button>`:''}
   </div>`;
 }
@@ -535,6 +536,7 @@ function renderGame(){
     if(canInteract()&&state.phase==='move'&&seat===state.turn&&state.positions[seat]?.[f]&&!pawnUnavailable(state,seat,f)){figure=f;renderGame();}
   };
   for(const button of app.querySelectorAll('[data-power-info]'))button.onclick=()=>openPowerInfo(Number(button.dataset.powerInfo));
+  bind('undoTurn','click',()=>submit('undo'));bind('commitTurn','click',()=>submit('commit'));
   bind('matchSettings','click',()=>{clearDrag();syncMatchSettings();$('matchSettingsDialog').showModal();});
   syncMatchSettings();
 }

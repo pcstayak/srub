@@ -1,12 +1,12 @@
 // Room lifecycle is separate from the board engine. Serializable, server authoritative,
 // and shared with the local practice mode. Progression can supply individual arsenals later.
 import {STARTER_CREATURES,CREATURES} from './creatures/catalog.js';
-import {newGame,applyPlacement,applyMove,applyBuild,applyResignation} from './rules.js';
+import {newGame,applyPlacement,applyMove,applyBuild,applyResignation,commitTurn} from './rules.js';
 export const COUNTDOWN_MS=3000;
 const player=name=>({name,god:null,unlocked:[...STARTER_CREATURES],ready:false,rematch:false});
 const counters=()=>({moves:0,builds:0,powers:0});
-export function createLobby(name,startSeat=0){
-  return {phase:'lobby',players:[player(name)],game:null,matchNumber:1,nextStartSeat:startSeat,countdownEndsAt:null,score:[0,0],stats:[counters(),counters()],result:null,closedBy:null};
+export function createLobby(name,startSeat=0,{manualCommit=true}={}){
+  return {manualCommit,phase:'lobby',players:[player(name)],game:null,matchNumber:1,nextStartSeat:startSeat,countdownEndsAt:null,score:[0,0],stats:[counters(),counters()],result:null,closedBy:null};
 }
 export function joinLobby(flow,name){
   if(flow.phase!=='lobby'||flow.players.length!==1)throw Error('В комнате уже два игрока или она закрыта.');
@@ -16,7 +16,7 @@ export function joinLobby(flow,name){
 // Every client sees the same starting board. The first action persists the promoted phase.
 export function advanceRoom(flow,now=Date.now()){
   if(flow.phase!=='countdown'||now<flow.countdownEndsAt)return flow;
-  return {...flow,phase:'game',countdownEndsAt:null,game:newGame(flow.players.map(({name,god})=>({name,god})),flow.nextStartSeat)};
+  return {...flow,phase:'game',countdownEndsAt:null,game:newGame(flow.players.map(({name,god})=>({name,god})),flow.nextStartSeat,{manualCommit:flow.manualCommit===true}),history:[]};
 }
 export function roomAction(flow,seat,op,data={},now=Date.now()){
   flow=advanceRoom(flow,now);
@@ -58,13 +58,23 @@ export function roomAction(flow,seat,op,data={},now=Date.now()){
   }
   if(next.phase!=='game')throw Error('Партия ещё не началась или завершена.');
   const was=next.game;
+  const draftAction=['move','build','finishMove'].includes(op);
+  if(was.manualCommit&&draftAction){
+    if(was.turn!==seat)throw Error('Сейчас ход соперника.');
+    (next.history??=[]).push({game:structuredClone(was),stats:structuredClone(next.stats)});
+  }
   if(op==='place')next.game=applyPlacement(was,seat,data.target);
   else if(op==='move'){next.game=applyMove(was,seat,data.figure,data.move);next.stats[seat].moves++;}
   else if(op==='build'){
     next.game=applyBuild(was,seat,data.target,data.powerId??null);
-    if(next.game.last.action.kind!=='power')next.stats[seat].builds++;
-    if(next.game.last.action.powerId)next.stats[seat].powers++;
-  }else if(op==='resign')next.game=applyResignation(was,seat);
+    const action=(next.game.pendingMove??next.game.last).action;
+    if(action.kind!=='power')next.stats[seat].builds++;
+    if(action.powerId)next.stats[seat].powers++;
+  }else if(op==='commit'){next.game=commitTurn(was,seat);next.history=[];}
+  else if(op==='undo'){
+    if(!was.manualCommit||was.turn!==seat||!next.history?.length)throw Error('Нет действий для отмены.');
+    const previous=next.history.pop();next.game=previous.game;next.stats=previous.stats;
+  }else if(op==='resign'){next.game=applyResignation(was,seat);next.history=[];}
   else throw Error('Неизвестное действие.');
   if(next.game.status==='ended'){
     next.phase='results';next.score[next.game.winner]++;
