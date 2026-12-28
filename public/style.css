@@ -214,7 +214,41 @@ dialog::backdrop{background:#332a23a3}.dialog-top{display:flex;justify-content:s
 .result-portrait{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}.result-portrait img{width:42px;height:58px;object-fit:contain;flex:none}.result-portrait b{display:block}.result-portrait span{display:block;font:12px Arial,sans-serif;color:var(--muted);margin-top:4px}
 .result-player dl{margin:12px 0 0}.result-player dl div{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:8px 0;border-top:1px solid #c9bda87a;font:12px Arial,sans-serif}.result-player dt{color:var(--muted)}.result-player dd{margin:0;font-weight:bold;font-variant-numeric:tabular-nums}
 .vote-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}.vote-row b{font:12px Arial,sans-serif;color:var(--moss);white-space:nowrap}.vote-button{margin-top:12px}
-.tree-panel{max-width:650px;margin:0 auto;text-align:center}.tree-panel>#backTree{display:block;margin-bottom:24px}.tree-diagram{margin:25px auto;max-width:400px;background:radial-gradient(ellipse at 50% 35%,#eee2c5,transparent 80%);padding:16px 0}.tree-branch{border:1px dashed #a9a17b;border-radius:40% 40% 8px 8px;padding:19px;background:#e1e4d355}.tree-branch:last-child{border-radius:8px 8px 40% 40%;background:#e2d0b655;border-color:#ad9073}.tree-branch p{font:12px Arial,sans-serif;margin:0;color:var(--muted)}.tree-trunk{height:25px;width:3px;background:#937b54;margin:auto}.tree-starters{display:flex;justify-content:center;gap:18px}.tree-node{width:130px;border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:10px;display:grid;justify-items:center;gap:6px}.tree-node img{height:74px;width:auto}.tree-node small{font:11px Arial,sans-serif;color:var(--moss)}
+/* Crown and roots are the graph itself: a neutral trunk, thin branching
+   links, and compact spirit tokens. No illustrated tree backdrop. */
+.tree-panel{max-width:780px;margin:0 auto;text-align:center}
+.tree-panel>#backTree{display:block;margin-bottom:18px}
+.tree-panel>h2{margin-bottom:5px}
+.tree-panel>p.subtle{margin-bottom:6px}
+.tree-viewport{width:100%;overflow:auto;overscroll-behavior-x:contain;margin:7px auto 11px;padding:0 0 6px;scrollbar-color:#b9a786 transparent;scrollbar-width:thin}
+.tree-viewport:focus-visible{outline:2px solid var(--moss);outline-offset:2px;border-radius:4px}
+.tree-graph{position:relative;width:100%;min-width:var(--graph-min-width);max-width:var(--graph-width);height:var(--graph-height);margin:0 auto;isolation:isolate}
+.tree-connections{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tree-stroke{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.tree-stroke.trunk{stroke:#79664d}
+.tree-stroke.crown{stroke:#957d45}
+.tree-stroke.roots{stroke:#9b7555}
+.tree-stroke.dependency.locked{stroke-dasharray:5 5;opacity:.65}
+.tree-tip{fill:var(--panel);stroke-width:1.6}
+.tree-tip.crown{stroke:#957d45}.tree-tip.roots{stroke:#9b7555}
+.tree-region{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:100%;text-align:center;z-index:1}
+.tree-region.crown{top:5px;color:#786737}.tree-region.roots{bottom:5px;color:#896447}
+.tree-region h3{font-size:24px;margin:0 0 3px}
+.tree-region p{font:12px/1.35 Arial,sans-serif;color:var(--muted);margin:0}
+button.tree-node{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:112px;min-height:108px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 0;background:transparent;border:0;color:var(--ink);cursor:pointer;border-radius:7px;z-index:2;text-align:center}
+.tree-medallion{width:66px;height:66px;display:grid;place-items:center;border-radius:50%;background:#efe1c6;border:1.5px solid #ba985f;box-shadow:0 2px 5px #51432f22;transition:box-shadow .15s,border .15s;flex:none}
+.tree-node.teal .tree-medallion{background:#e0e4d4;border-color:#819070}
+.tree-medallion img{height:53px;width:45px;object-fit:contain}
+.tree-sigil{font-size:26px}
+.tree-node b,.tree-node small{background:var(--panel);padding:0 4px}
+.tree-node b{font-size:16px;font-weight:normal;line-height:1.12;overflow-wrap:anywhere}
+.tree-node small{font:11px/1.3 Arial,sans-serif;color:var(--moss)}
+.tree-node.locked .tree-medallion{filter:grayscale(.8);border-style:dashed;opacity:.75}
+.tree-node.locked small{color:var(--muted)}
+button.tree-node:hover:not(:disabled) .tree-medallion,button.tree-node:focus-visible .tree-medallion{border-color:#6e5c39;box-shadow:0 0 0 3px #b5a28355,0 3px 8px #51432f22}
+button.tree-node:focus-visible{outline:2px solid var(--moss);outline-offset:1px}
+.tree-panel>.subtle:last-child{max-width:540px;margin:8px auto 0}
+
 @media(max-width:850px){.selection-grid.local-picks{grid-template-columns:1fr}.room-layout{grid-template-columns:minmax(0,1fr) 245px}}
 @media(max-width:690px){.room-page{margin:22px 0 30px}.room-layout{grid-template-columns:1fr;gap:10px}.room-toolbar h2{font-size:21px}.room-toolbar .quiet{padding:7px;font-size:12px}.room-toolbar{gap:5px}.room-layout .lobby-panel{padding:16px}.arsenal .icon-art{height:95px}.arsenal .icon-art img{max-height:85px}.power-preview{min-height:0}.stats-grid{gap:6px}.result-player{padding:8px}.result-portrait{gap:5px}.result-portrait img{width:30px;height:44px}.result-player dl div{font-size:11px}.route-edge{height:3px}.tree-panel{padding:16px}}
 .game-bottom{justify-content:flex-end}
@@ -233,9 +267,6 @@ dialog::backdrop{background:#332a23a3}.dialog-top{display:flex;justify-content:s
 
 /* Bestiary cards: original portrait art, separate from the small board symbols. */
 .arsenal-tree{margin-bottom:8px;font:13px/1.4 Arial,sans-serif}
-button.tree-node{color:var(--ink);cursor:pointer;min-width:0}
-button.tree-node:hover:not(:disabled){border-color:var(--moss);background:#eee8d6;box-shadow:0 2px 8px #51432f18}
-.tree-node small{line-height:1.35;text-align:center}
 .character-container{max-width:850px;margin:0 auto}
 .character-back{margin-bottom:14px}
 .character-card{--character-tone:#8c653f;--character-tint:#ece0c7;background:var(--panel);border:1px solid #b9a786;border-top:5px solid var(--character-tone);border-radius:7px;box-shadow:var(--shadow);overflow:hidden}
@@ -264,5 +295,5 @@ button.tree-node:hover:not(:disabled){border-color:var(--moss);background:#eee8d
  .character-heading{padding:14px 15px}.character-heading h2{font-size:30px}
  .character-content{grid-template-columns:1fr;gap:14px;padding:0 11px 15px}
  .character-details{padding:0 3px}.character-portrait{max-width:430px;margin:auto}
- .tree-starters{gap:10px}.tree-node{width:min(130px,48%)}
+ .tree-panel{padding:12px 10px}.tree-region h3{font-size:22px}
 }

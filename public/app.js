@@ -6,6 +6,7 @@ import {routeMarkers,routeEdges} from './art/route-markers.js';
 import {translate,normalizeLocale,LOCALE_KEY} from './i18n.js';
 import {createMovePreview,moveDisplayState} from './ui/move-preview.js';
 import {characterCard} from './ui/character-card.js';
+import {renderCharacterTree,graphHasCharacter} from './ui/character-tree.js';
 const DEMO=false; // Standalone demo build sets this to true.
 const app=document.getElementById('app');
 const dlg=document.getElementById('rulesDialog');
@@ -143,19 +144,20 @@ function bindTreeLinks(){
 function renderTree(){
   const p=room.players[treeSeat],back=room.phase==='results'?t('← К итогам'):t('← К выбору персонажей');
   app.innerHTML=`<section class="room-page">${roomToolbar()}<div class="lobby-panel tree-panel"><button class="quiet" id="backTree">${back}</button><h2 id="treeTitle" tabindex="-1">${t('Древо персонажей')}</h2><p class="subtle">${esc(p.name)} · ${t('Доступно персонажей: ')}${p.unlocked.length}</p>
-  <div class="tree-diagram"><section class="tree-branch"><h3>${t('Крона')}</h3><p>${t('Развитие за победы')}</p></section><div class="tree-trunk" aria-hidden="true"></div><div class="tree-starters">${p.unlocked.filter(id=>CREATURES[id]).map(id=>{const card=characterCard(id,locale);return `<button type="button" class="tree-node" data-card="${esc(id)}" ${card?'':'disabled'} aria-label="${esc(t('Открыть карточку')+': '+(card?.name??t(CREATURES[id].name)))}"><img src="${ART.pawn[id]}" alt=""><b>${t(CREATURES[id].name)}</b><small>${t('Доступен')}${card?' · '+t('Подробнее'):''}</small></button>`;}).join('')}</div><div class="tree-trunk root" aria-hidden="true"></div><section class="tree-branch"><h3>${t('Корни')}</h3><p>${t('Развитие за поражения')}</p></section></div>
+  ${renderCharacterTree(p.unlocked,locale)}
   <p class="subtle">${t('Схема будущего развития. Новые узлы, очки, условия открытия и профили пока не введены.')}</p></div></section>`;
+  const viewport=app.querySelector('.tree-viewport');if(viewport)viewport.scrollLeft=(viewport.scrollWidth-viewport.clientWidth)/2;
   bindRoomToolbar();
   bind('backTree','click',()=>{const seat=treeSeat;resetTreeView();render();app.querySelector('[data-tree="'+seat+'"]')?.focus();});
   for(const b of app.querySelectorAll('[data-card]'))b.onclick=()=>{
     const id=b.dataset.card;
-    if(!room.players[treeSeat]?.unlocked.includes(id)||!characterCard(id,locale))return;
+    if(!graphHasCharacter(id)||!characterCard(id,locale))return;
     cardId=id;render();focusView('characterTitle');
   };
 }
 function renderCharacterCard(){
   const card=characterCard(cardId,locale);
-  if(!card||!room.players[treeSeat]?.unlocked.includes(cardId)){cardId=null;renderTree();return;}
+  if(!card||!graphHasCharacter(cardId)){cardId=null;renderTree();return;}
   app.innerHTML=`<section class="room-page character-page">${roomToolbar()}
   <div class="character-container"><button class="quiet character-back" id="backCard">${t('← К древу')}</button>
   <article class="character-card ${esc(card.color)}" aria-labelledby="characterTitle">

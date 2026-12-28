@@ -1,6 +1,6 @@
 # Srub / Сруб — project roadmap
 
-## Current baseline (v0.6.4)
+## Current baseline (v0.6.5)
 - [x] 19 hexes, free alternating placement, random first player, direct move/build, immediate height victory, ruined-house blockers.
 - [x] Russian interface, drag-and-drop, room code, remote state synchronization.
 - [x] Approve and implement powers: Домовой — Оберег; Леший — Бурелом (temporary, blocks movement and construction). Both currently have two uses each. Usage limits live on individual power definitions, not in a global rule. Each creature has exactly one power; the separate catalog/module assignment is configurable.
@@ -24,8 +24,10 @@
 - [x] v0.6.4: bilingual bestiary cards accessible through the tree before play and after results; approved Domovoy and Leshy character art with Belarusian names, regional folklore and separate game backstory. Keep pawn symbols and dynamically render the assigned power and limit.
 - [ ] Future characters: use Belarusian folklore as the cultural foundation (especially Polesia and Belarusian village/woodland traditions); draw selectively on distinct neighboring Slavic, Baltic and Finnic traditions. Use cited folklore and original lore separately. Approve new portraits and powers before adding them.
 
+- [x] v0.6.5: expandable, tree-shaped crown/root prerequisite graph with starter nodes on the trunk; data-driven layout and empty branch tips. No new characters, costs or unlock behavior.
+
 ## Future milestone: Древо персонажей — крона и корни
-**Status: preview entry point and starter arsenal implemented in v0.6; persistent profiles, rewards and graph unlocks remain deferred pending design approval.**
+**Status: visual prerequisite graph and starter roster implemented in v0.6.5; persistent profiles, rewards and actual graph unlock rules remain deferred pending design approval.**
 
 User's concept:
 - A single visual progression graph shaped like a tree, with branches/crown above and roots below.
@@ -42,7 +44,8 @@ Future technical/design tasks:
 - [ ] Credit each eligible completed match exactly once on the server (avoid duplicate rewards on reconnect/retry).
 - [ ] Define eligibility for draws, resignations, abandoned games, local matches, and repeated rematches.
 - [ ] Enforce prerequisites and ownership server-side when unlocking or selecting characters.
-- [ ] Build the visual crown/roots graph; show reachable, locked and unlocked nodes, available points, and unmet prerequisites.
+- [x] Build the expandable visual crown/roots graph; show locked and unlocked nodes and prerequisite connections.
+- [ ] After approving progression rules, show reachable nodes, available points and exact unmet requirements.
 - [ ] Test persistence, concurrent updates, and progression across devices.
 
 Do not introduce progression, new abilities, or play-balance changes until explicitly approved.

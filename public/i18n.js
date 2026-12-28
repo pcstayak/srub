@@ -138,6 +138,8 @@ export const EN=Object.freeze({
   'Крона':'Crown',
   'Развитие за победы':'Progression through wins',
   'Доступен':'Unlocked',
+  'Закрыт':'Locked',
+  'Требуются':'Requires',
   'Корни':'Roots',
   'Развитие за поражения':'Progression through losses',
   'Схема будущего развития. Новые узлы, очки, условия открытия и профили пока не введены.':'Progression preview. New nodes, points, unlock requirements and profiles are not yet available.',

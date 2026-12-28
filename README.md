@@ -1,4 +1,4 @@
-# Srub / Сруб — v0.6.4
+# Srub / Сруб — v0.6.5
 
 An original, small Russian/English 1v1 strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The base mechanics are unchanged; v0.6 revises Оберег and adds a full room lifecycle.
@@ -18,6 +18,14 @@ The approved art direction is Belarusian-first (particularly Polesia and Belarus
 - `public/ui/character-card.js`: joins the creature, portrait, localized folklore and currently assigned power at render time; usage comes from the power's `maxUses` and supports unlimited use.
 - `public/i18n.js`: both languages, including lore. Power descriptions are canonical across cards, rules, selection and gameplay.
 - This release adds no profile, unlock, scoring, server-schema or gameplay changes.
+
+## Crown and roots graph (v0.6.5)
+
+The tree is an expandable prerequisite graph, not a fixed illustration. Add a creature's node to `public/creatures/progression.js` with its ID, region (`trunk`, `crown` or `roots`) and prerequisite IDs (`requires`). The trunk's nodes define the default unlocked starter roster. Crown and root nodes need at least one prerequisite; multiple prerequisites and branching are supported. The layout validates the graph and computes depth, spacing, connections and scrollable dimensions without hardcoded creature coordinates. Configure the creature, power, bestiary art and translation catalogs as before. Registered locked nodes can be inspected through their cards, but are not unlocked by viewing them.
+
+- `public/ui/tree-layout.js`: validates the graph; lays out regions, ranks, connection paths and open branch tips for undesigned regions.
+- `public/ui/character-tree.js`: renders the connections and keyboard-accessible creature buttons; uses the player's current unlocked list for presentation.
+- Open tips are undecided branches, not unlockable characters. Actual roster, costs, points, eligibility, profile persistence and unlock validation are still deferred until approved. No progress is awarded yet.
 
 ## Visual architecture (v0.5)
 
