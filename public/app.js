@@ -11,6 +11,7 @@ import {powerTray,playablePowerTargets} from './ui/power-tray.js';
 import {playerOrder} from './ui/player-perspective.js';
 import {createBoardFocus} from './ui/board-focus.js';
 import {createHoverCard} from './ui/hover-card.js';
+import {announcementSnapshot,announcementEvents,createAnnouncements} from './ui/match-announcements.js';
 import {characterCard} from './ui/character-card.js';
 import {renderCharacterTree,graphHasCharacter} from './ui/character-tree.js';
 const DEMO=false; // Standalone demo build sets this to true.
@@ -55,6 +56,19 @@ let name='', secondName='', codeInput=invite;
 let session=null, room=null, state=null, revision=0, local=false, figure=null, selectedToken=null, pending=false, error='', timer=null, countdownTimer=null, serverOffset=0, connection='online', epoch=0, treeSeat=null, cardId=null;
 const SESSION_KEY='srub-v6-session';
 let restoreState=null,movePreview=null,tokenHint=null,inventoryKey=null,inventoryLayouts=[null,null];
+let announcementState=null;
+const announcements=createAnnouncements(matchRoot,document,event=>{
+  if(event.kind==='start')return t('Игра началась');
+  if(local)return (room?.players[event.seat]?.name??'')+t(event.kind==='result'?' — победа!':' — ход');
+  const mine=session?.seat===event.seat;
+  return t(event.kind==='result'?(mine?'Вы победили':'Вы проиграли'):(mine?'Ваш ход':'Ход соперника'));
+});
+function syncAnnouncements(){
+  const snapshot=announcementSnapshot(room,epoch),events=announcementEvents(announcementState,snapshot);
+  announcementState=snapshot;
+  if(!snapshot||!['game','results'].includes(snapshot.phase))announcements.clear();
+  else announcements.show(events);
+}
 function storeSession(){try{if(session)localStorage.setItem(SESSION_KEY,JSON.stringify(session));else localStorage.removeItem(SESSION_KEY);}catch{}}
 function displayOrder(){return playerOrder(local?0:session?.seat);}
 function resetSelection(){figure=null;selectedToken=null;}
@@ -498,7 +512,7 @@ bind('closeMatchSettings','click',()=>$('matchSettingsDialog').close());
 bind('matchFullscreen','click',()=>{if(room?.phase!=='game')return;$('matchSettingsDialog').close();clearDrag();void boardFocus.toggle();});
 bind('matchRules','click',()=>{$('matchSettingsDialog').close();dlg.showModal();});
 bind('resign','click',()=>{if(room?.phase==='game'&&!pending){$('matchSettingsDialog').close();$('resignDialog').showModal();}});
-function render(){hoverCard.reset();clearDrag();clearInterval(countdownTimer);if(room?.phase!=='game'){boardFocus.leaveMatch();for(const id of ['abilityDialog','resignDialog','matchSettingsDialog'])if($(id)?.open)$(id).close();if(app.querySelector('.board-first-game')&&dlg.open)dlg.close();}if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(['lobby','results'].includes(room.phase)&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(room.phase==='results')renderResults();else if(room.phase==='game')renderGame();else renderRoomLobby();}
+function render(){hoverCard.reset();clearDrag();clearInterval(countdownTimer);if(room?.phase!=='game'){boardFocus.leaveMatch();for(const id of ['abilityDialog','resignDialog','matchSettingsDialog'])if($(id)?.open)$(id).close();if(app.querySelector('.board-first-game')&&dlg.open)dlg.close();}if(restoreState)renderRestore();else if(!room)renderLobby();else if(room.phase==='closed')renderClosed();else if(['lobby','results'].includes(room.phase)&&treeSeat!==null){if(cardId!==null)renderCharacterCard();else renderTree();}else if(room.phase==='results')renderResults();else if(room.phase==='game')renderGame();else renderRoomLobby();syncAnnouncements();}
 bind('cancelResign','click',()=>$('resignDialog').close());
 bind('confirmResign','click',()=>{const d=$('resignDialog');d.close();if(room?.phase==='game'&&!pending)void submit('resign');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session&&!local)poll();else clearTimeout(timer);});

@@ -479,3 +479,18 @@ body:has(.lobby) .header-actions .language-switch{display:flex}
 .hover-art{width:31px;height:31px;display:grid;place-items:center;flex:none}
 .hover-art img{max-width:100%;max-height:100%;object-fit:contain}
 .match-hover-card p{margin:0;line-height:1.43}
+
+
+/* Transition banners are not controls and never intercept gameplay. */
+.match-announcement{
+  position:fixed;z-index:10012;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:max-content;max-width:calc(100vw - 32px);padding:14px 30px 16px;
+  text-align:center;pointer-events:none;
+  color:#34271d;background:#f0dfbeef;border-block:2px solid #806346;
+  box-shadow:0 6px 35px #36281f50;
+  font:700 clamp(26px,5vw,47px)/1.05 "Cormorant Garamond",Lora,Georgia,serif;
+  animation:announcement-enter .15s ease-out both;
+}
+.announcement-result{color:#503923;border-color:#9b6739}
+@keyframes announcement-enter{from{opacity:0;transform:translate(-50%,-46%)}to{opacity:1;transform:translate(-50%,-50%)}}
+@media(prefers-reduced-motion:reduce){.match-announcement{animation:none}}
