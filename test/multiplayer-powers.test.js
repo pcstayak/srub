@@ -39,7 +39,7 @@ test('giant may build twice on the same target, or commit after one',()=>{
  s=applyBuild(s,0,a.target);assert.equal(s.board[a.target].height,2);assert.equal(s.phase,'commit');
  assert.equal(commitTurn(s,0).turn,1);
 });
-test('porcini can be planted beneath a pawn; immunity ignores movement and build restrictions until next owner turn',()=>{
+test('porcini can be planted beneath a pawn; immunity ignores movement and build restrictions through next owner turn',()=>{
  let s=make(['healer','leshy']);s=applyMove(s,0,0,legalMoves(s,0,0)[0]);
  const p=s.pendingMove.move;assert(legalBuilds(s).some(a=>a.target===p&&a.powerId==='boletus'));
  s=applyBuild(s,0,p,'boletus');assert.equal(powerInfo(s,0).remaining,1);
@@ -48,7 +48,7 @@ test('porcini can be planted beneath a pawn; immunity ignores movement and build
  assert(!isBlockedByEffect(s,0,'0,0','move',{seat:0,figure:0}));assert(!isBlockedByEffect(s,0,'0,0','build',{seat:0,figure:0}));
  assert(isBlockedByEffect(s,0,'0,0','move',{seat:0,figure:1}));
  s=commitTurn(s,0);s=applyMove(s,1,0,legalMoves(s,1,0)[0]);s=build(s);s=commitTurn(s,1);
- assert.equal(s.pawnEffects.length,0);
+ assert.equal(s.pawnEffects.length,1);s=applyMove(s,0,0,legalMoves(s,0,0)[0]);s=build(s);s=commitTurn(s,0);assert.equal(s.pawnEffects.length,0);
 });
 test('fly agaric persists until consumed, then gives opponent control for exactly one turn',()=>{
  let s=make(['witch','leshy']);plantMushroom(s,0,'0,0','amanita');assert.equal(s.effects[0].kind,'amanita');
@@ -106,4 +106,16 @@ test('random 2–4 player matches with every new power terminate without illegal
   }
   assert(s.winner>=0&&s.winner<n);
  }
+});
+
+test('four-player victim with one possessed pawn skips the turn rather than being instantly eliminated',()=>{
+ let s=make(['witch','domovoy','leshy','giant']);
+ s=applyMove(s,0,0,legalMoves(s,0,0)[0]);
+ // Directly grant the same effect as an immediately eaten mushroom on player 1.
+ plantMushroom(s,0,s.positions[1][0],'amanita');
+ assert.equal(s.pawnEffects[0].controller,2);
+ s=build(s);s=commitTurn(s,0);assert.equal(s.turn,2);assert.deepEqual(s.skipped,[1]);assert(!s.eliminated.includes(1));
+ const ref=controlledPawns(s,2).find(p=>p.seat===1);assert(ref);
+ s=applyMove(s,2,ref.actionFigure,legalMoves(s,2,ref.actionFigure)[0]);s=build(s);s=commitTurn(s,2);
+ assert.equal(s.pawnEffects.filter(e=>e.kind==='possession').length,0);assert.equal(s.turn,3);
 });

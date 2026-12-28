@@ -1,13 +1,13 @@
-# Srub / Сруб — v0.6.23
+# Srub / Сруб — v0.6.24
 
 An original, small Russian/English 2–4 player strategy prototype with Slavic spirits.
 The approved baseline uses a compact 19-hex board, alternating free placement, and turn-based elevation and route-denial tactics. Original hand-illustrated autumn forest and transparent WebP artwork replace the schematic graphics. The base mechanics are unchanged; v0.6 revises Оберег and adds a full room lifecycle.
 
-## Current rules and interface (v0.6.23)
+## Current rules and interface (v0.6.24)
 
 - Four pawns on the original 19 hexes: two each in 1v1, one each plus a shared charcoal pawn for three players, one each for four players. The starting player places the charcoal pawn last; the current controller uses their own faction power.
 - Six playtest factions are immediately available. Домовые / Оберег, Лешие / Бурелом, Волколаки / Волчий шаг (up to two movements with the same pawn), Волаты / Исполинская сила (up to two builds with the same pawn), Знахарки / Боровик, Ведьмы / Мухомор. The last two have two persistent mushroom tokens each. Occupied tiles may consume them immediately.
-- Porcini protects an individual pawn from tile restrictions until its owner's next turn; fly agaric grants control to the next active opponent for one complete turn. A protected pawn ignores fly agaric. These are fictional magical effects. Temporary wards and windfalls expire at the owner's next turn. Eliminated players' pawns are removed; remaining players continue.
+- Porcini protects an individual pawn from tile restrictions through the end of its owner's next turn; fly agaric grants control to the next active opponent for one complete turn. A protected pawn ignores fly agaric. These are fictional magical effects. Temporary wards and windfalls expire at the owner's next turn. Eliminated players' pawns are removed; remaining players continue. A player with no available pawn solely because of temporary possession skips the turn rather than being permanently eliminated.
 - Placement is immediate. All movement/build/power actions are live but provisional until the carved checkmark confirms the turn. The carved reverse arrow undoes one action at a time, including a winning move and consumed effects. The server validates and publishes every change. Spectators see actual changes but not targeting guides. New rooms use this turn flow.
 - Viewer controls below the board; compact opponent avatars above. Card and avatar art share the same character. Hover or touch-hold (200ms) to inspect powers and pawn statuses.
 - Host chooses capacity before creating a room; all participants join using the same code, pick a unique faction, and vote Ready. On results, all participants vote for rematch.

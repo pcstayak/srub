@@ -3,6 +3,10 @@
 export const LOCALES=Object.freeze(['ru','en']);
 export const LOCALE_KEY='srub-language';
 export const EN=Object.freeze({
+  'Ваш ход пропущен':'Your turn was skipped',
+  ' — пропуск хода':' — turn skipped',
+  'Остался последний игрок с допустимыми ходами.':'The last player with legal moves remains.',
+  'Остался последний игрок.':'The last player remains.',
 "Сруб — настольная игра":"Srub \u2014 the board game",
 "Выйти и закрыть комнату для всех игроков?":"Leave and close the room for everyone?",
 "Для двух игроков — по два духа; для трёх — по одному и общий угольный дух, которого ставит первый игрок последним; для четырёх — по одному. Угольный дух управляется текущим игроком и использует его способность.":"Two players: two spirits each. Three: one each plus the shared charcoal spirit placed last by the starter. Four: one each. The current player controls the charcoal spirit using their power.",
@@ -64,7 +68,7 @@ export const EN=Object.freeze({
 "построил(а) второй раз":"built a second time",
 "Боровик":"Porcini",
 "Мухомор":"Fly agaric",
-"Дважды за партию вместо строительства посадите боровик. Он остаётся до съедения; съевший дух игнорирует ограничения клеток до начала следующего хода владельца.":"Twice per game, plant a porcini instead of building. It stays until eaten; the spirit ignores tile restrictions until its owner’s next turn.",
+"Дважды за партию вместо строительства посадите боровик. Он остаётся до съедения; съевший дух игнорирует ограничения клеток до конца следующего хода владельца.":"Twice per game, plant a porcini instead of building. It stays until eaten; the spirit ignores tile restrictions through its owner’s next turn.",
 "Дважды за партию вместо строительства посадите мухомор. Он остаётся до съедения; съевшим духом управляет следующий действующий соперник один ход. Можно посадить под стоящим духом.":"Twice per game, plant a fly agaric instead of building. It stays until eaten; the next active opponent controls the eater for one turn. You can plant beneath a standing spirit.",
 "Выберите соседнюю клетку или клетку своего духа.":"Choose an adjacent tile or the tile occupied by your spirit.",
 "Посадить Боровик":"Plant porcini",
@@ -72,7 +76,7 @@ export const EN=Object.freeze({
 "посадил(а) Боровик":"planted porcini",
 "посадил(а) Мухомор":"planted fly agaric",
 "Защита боровика":"Porcini protection",
-"Игнорирует ограничения клеток до начала следующего хода владельца.":"Ignores tile restrictions until the owner’s next turn.",
+"Игнорирует ограничения клеток до конца следующего хода владельца.":"Ignores tile restrictions through the owner’s next turn.",
 "Морок мухомора":"Fly agaric enchantment",
 "Этим духом управляет другой игрок в течение одного хода.":"Another player controls this spirit for one turn.",
 "Сначала переместите духа.":"Move a spirit first.",

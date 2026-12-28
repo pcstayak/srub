@@ -3,7 +3,7 @@
 export function announcementSnapshot(room,epoch){
   if(!room)return null;
   const game=room.game;
-  return {id:epoch+':'+room.matchNumber,phase:room.phase,status:game?.status,turn:game?.turn,turnNumber:game?.turnNumber,placementCount:game?.placementCount,winner:room.result?.winner,eliminated:game?.eliminated??[]};
+  return {id:epoch+':'+room.matchNumber,phase:room.phase,status:game?.status,turn:game?.turn,turnNumber:game?.turnNumber,placementCount:game?.placementCount,winner:room.result?.winner,eliminated:game?.eliminated??[],skipped:game?.skipped??[]};
 }
 export function announcementEvents(prev,next){
   if(!next)return [];
@@ -13,7 +13,7 @@ export function announcementEvents(prev,next){
   const changed=entering||next.turn!==prev.turn||next.turnNumber!==prev.turnNumber||next.status!==prev.status||next.placementCount!==prev.placementCount;
   const events=(next.eliminated??[]).filter(seat=>!(prev?.eliminated??[]).includes(seat)&&!entering).map(seat=>({kind:'eliminated',seat}));
   if(entering&&next.status==='placing'&&next.placementCount===0)events.push({kind:'start'});
-  if(changed)events.push({kind:'turn',seat:next.turn});
+  if(changed){for(const seat of next.skipped??[])events.push({kind:'skipped',seat});events.push({kind:'turn',seat:next.turn});}
   return events;
 }
 export function createAnnouncements(root,doc,textFor){

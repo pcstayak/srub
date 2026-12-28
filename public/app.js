@@ -60,6 +60,7 @@ let restoreState=null,movePreview=null,tokenHint=null,inventoryKey=null,inventor
 let announcementState=null;
 const announcements=createAnnouncements(matchRoot,document,event=>{
   if(event.kind==='start')return t('Игра началась');
+  if(event.kind==='skipped')return !local&&event.seat===session?.seat?t('Ваш ход пропущен'):(room?.players[event.seat]?.name??'')+t(' — пропуск хода');
   if(event.kind==='eliminated')return !local&&event.seat===session?.seat?t('Вы выбыли'):(room?.players[event.seat]?.name??'')+t(' — выбыл(а)');
   if(local)return (room?.players[event.seat]?.name??'')+t(event.kind==='result'?' — победа!':' — ход');
   const mine=session?.seat===event.seat;
@@ -154,7 +155,7 @@ function startCountdown(){
     else if(!pending)poll();
   },100);
 }
-const reasons={height:'Дух вселился в готовую избу.',blocked:'У соперника не осталось допустимых ходов.',resign:'Соперник сдался.'};
+const reasons={height:'Дух вселился в готовую избу.',blocked:'Остался последний игрок с допустимыми ходами.',resign:'Остался последний игрок.'};
 function renderResults(){
   const winner=room.result.winner,player=room.players[winner];
   app.innerHTML=`<section class="room-page">${roomToolbar()}<div class="results-heading"><img src="${ART.pawn[player.god]}" alt=""><div><h2>${esc(player.name)}${t(' — победа!')}</h2><p>${t(reasons[room.result.reason])}</p></div></div>

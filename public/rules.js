@@ -138,10 +138,16 @@ function endIfOne(next,reason){
   return false;
 }
 function advanceTurn(next,seat){
-  let previous=seat;
+  let previous=seat;next.skipped=[];
   while(true){
     next.turn=nextActiveSeat(next,previous);next.turnNumber++;startTurn(next,next.turn);
     if(canTurn(next,next.turn))return next;
+    // Possession cannot instantly eliminate the sole pawn's owner before its
+    // temporary controller has had a turn. That owner skips instead.
+    if(!controlledPawns(next,next.turn).length&&next.positions[next.turn].length&&
+       next.pawnEffects.some(e=>e.kind==='possession'&&e.seat===next.turn)){
+      next.skipped.push(next.turn);endPawnTurn(next,next.turn);previous=next.turn;continue;
+    }
     eliminate(next,next.turn);if(endIfOne(next,'blocked'))return next;
     previous=next.turn;
   }
@@ -155,8 +161,15 @@ function finishTurn(next,seat){
 export function applyResignation(state,seat){
   if(!['playing','placing'].includes(state.status)||state.eliminated?.includes(seat))throw Error('Игра не началась или уже окончена.');
   const next=structuredClone(state);next.eliminated??=[];eliminate(next,seat);
-  if(endIfOne(next,'resign')||seat!==state.turn)return next;
+  if(endIfOne(next,'resign'))return next;
+  if(next.status==='placing'){
+    const total=activeSeats(next).reduce((n,s)=>n+pawnCount(next,s),0)+(neutralSeat(next)!=null?1:0);
+    if(next.positions.flat().length>=total){next.status='playing';next.phase='move';next.turn=activeSeats(next).includes(next.startSeat)?next.startSeat:nextActiveSeat(next,next.startSeat);startTurn(next,next.turn);return next;}
+    if(seat===state.turn)next.turn=nextActiveSeat(next,seat);
+    while(next.positions[next.turn].length>=pawnCount(next,next.turn)&&!activeSeats(next).every(s=>next.positions[s].length>=pawnCount(next,s)))next.turn=nextActiveSeat(next,next.turn);
+    return next;
+  }
+  if(seat!==state.turn)return next;
   next.pendingMove=null;delete next.pendingWinner;
-  if(next.status==='placing'){next.turn=nextActiveSeat(next,seat);return next;}
   next.phase='move';return advanceTurn(next,seat);
 }
