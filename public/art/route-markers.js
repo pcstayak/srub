@@ -1,6 +1,7 @@
 import {adjacent} from '../engine/board.js';
 export function movementPath(record){
   if(!record)return [];
+  if(Array.isArray(record.trail)&&record.trail.length>=2)return record.trail;
   if(Array.isArray(record.path)&&record.path.length>=2)return record.path;
   return record.from&&record.move?[record.from,record.move]:[];
 }

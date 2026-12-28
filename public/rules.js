@@ -4,7 +4,7 @@ import {DIRS,key,adjacent,createBoard,occupiedBy,heights,actionAt} from './engin
 import {effectsAt,isBlockedByEffect,expireEffects} from './engine/status-effects.js';
 import {createPowerStates,powerInfo,enumerateBuildActions,enumeratePowerActions,modifyMoveOptions,runBuildAction,runPowerAction,dispatchPowerEvent,borrowedPower} from './engine/power-engine.js';
 import {neutralSeat,pawnCount,activeSeats,nextActiveSeat,pawnRef,controlledPawns} from './engine/pawns.js';
-import {waterDestinations} from './powers/water.js';
+import {waterArrival} from './powers/water.js';
 import {consumeMushroom,beginPawnTurn,endPawnTurn} from './engine/mushrooms.js';
 export {CREATURES,DIRS,key,adjacent,createBoard,occupiedBy,heights,actionAt,effectsAt,powerInfo,pawnRef,controlledPawns,neutralSeat,pawnCount};
 export function newGame(players,startSeat=0,{manualCommit=false}={}){
@@ -40,16 +40,36 @@ function baseMoveBlock(state,seat,from,dest,pawn){
   if(c.height>state.board[from].height+1)return 'climb';
   return null;
 }
+// A legal target is the adjacent cell the player clicks. Its actual landing
+// may be the far end of a paired pool. Movement limits count actions, not
+// the number of cells traversed by an automatic passage.
 function movesRaw(state,seat,figure){
   const pawn=pawnRef(state,seat,figure);if(!pawn)return [];
   const from=pawn.id,[q,r]=from.split(',').map(Number);
-  const moves=DIRS.map(([dq,dr])=>key(q+dq,r+dr)).filter(dest=>!baseMoveBlock(state,seat,from,dest,pawn));
-  return modifyMoveOptions({state,seat,figure,from,moves:[...new Set([...moves,...waterDestinations(state,seat,from,pawn)])]});
+  const moves=DIRS.map(([dq,dr])=>key(q+dq,r+dr)).filter(dest=>!baseMoveBlock(state,seat,from,dest,pawn)).filter(entry=>{
+    const landing=waterArrival(state,seat,from,entry,pawn);
+    if(landing===null)return false;
+    // For a multi-move power both the entered tile and the exit count as visited.
+    return modifyMoveOptions({state,seat,figure,from,moves:[...new Set([entry,landing])]}).length===new Set([entry,landing]).size;
+  });
+  return moves;
 }
 export function isWinningMove(state,seat,figure,dest){
   const pawn=pawnRef(state,seat,figure),from=pawn?.id;
+  const landing=from&&state.board[dest]?waterArrival(state,seat,from,dest,pawn):null;
   // A patron wins by elevating its own doll, never the shared or a borrowed doll.
-  return Boolean(pawn?.seat===seat&&from&&state.board[from].height===2&&state.board[dest]?.height===3&&movesRaw(state,seat,figure).includes(dest));
+  return Boolean(pawn?.seat===seat&&from&&state.board[from].height===2&&state.board[landing]?.height===3&&movesRaw(state,seat,figure).includes(dest));
+}
+function arrivalRecord(state,seat,figure,pawn,entry){
+  const from=pawn.id,landing=waterArrival(state,seat,from,entry,pawn),prev=state.pendingMove;
+  const path=[...(prev?.path??[from]),landing];
+  const trail=prev?.trail||entry!==landing?[...(prev?.trail??prev?.path??[from]),entry,...(entry===landing?[]:[landing])]:undefined;
+  return {seat,figure,pawnSeat:pawn.seat,pawnFigure:pawn.figure,from:prev?.from??from,move:landing,path,...(trail?{trail}:{}),action:null,turnNumber:state.turnNumber};
+}
+function landPawn(state,pawn,entry,landing,seat){
+  state.positions[pawn.seat][pawn.figure]=landing;
+  consumeMushroom(state,pawn,entry,seat);
+  if(entry!==landing)consumeMushroom(state,pawn,landing,seat);
 }
 function remainingMoves(state,seat){return (powerInfo(state,seat)?.power.maxMoves??1)-(state.pendingMove?.path?.length?state.pendingMove.path.length-1:0);}
 export function legalMoves(state,seat=state.turn,figure=0){
@@ -58,9 +78,9 @@ export function legalMoves(state,seat=state.turn,figure=0){
   return movesRaw(state,seat,figure).filter(dest=>{
     if(isWinningMove(state,seat,figure,dest))return true;
     const projected={...state,positions:state.positions.map(p=>[...p]),effects:[...state.effects],pawnEffects:[...(state.pawnEffects??[])]};
-    projected.positions[pawn.seat][pawn.figure]=dest;consumeMushroom(projected,pawn,dest,seat);
-    projected.pendingMove={...state.pendingMove,figure,pawnSeat:pawn.seat,pawnFigure:pawn.figure,from:state.pendingMove?.from??pawn.id,move:dest,path:[...(state.pendingMove?.path??[pawn.id]),dest]};
-    if(availableBuilds(projected,seat,dest,null,pawn).length)return true;
+    projected.pendingMove=arrivalRecord(state,seat,figure,pawn,dest);
+    landPawn(projected,pawn,dest,projected.pendingMove.move,seat);
+    if(availableBuilds(projected,seat,projected.pendingMove.move,null,pawn).length)return true;
     // Re-evaluate the actual next step, including a mushroom consumed on it.
     return remainingMoves(projected,seat)>0&&legalMoves(projected,seat,figure).length>0;
   });
@@ -94,6 +114,7 @@ export function moveBlockReason(state,seat,figure,dest){
   if(block==='climb'&&state.board[dest]?.height===3)return 'В готовую избу можно вселиться только со второго яруса соседнего сруба.';
   const messages={'not-adjacent':'Перейти можно только на соседнюю клетку.',ruin:'Руины недоступны для перехода.',occupied:'На этой клетке уже стоит дух.',effect:'Клетка временно закрыта способностью.',climb:'Подниматься можно только на один ярус за ход.'};
   if(block)return messages[block];
+  if(waterArrival(state,seat,from,dest,pawn)===null)return 'Выход из водоёма недоступен.';
   if(!movesRaw(state,seat,figure).includes(dest))return 'Переход недоступен из-за способности.';
   return 'После этого перехода не останется доступного строительства.';
 }
@@ -162,11 +183,9 @@ export function finishMove(state,seat){
 export function applyMove(state,seat,figure,move){
   if(state.status!=='playing'||state.phase!=='move'||state.turn!==seat||borrowedPower(state,seat)?.pending)throw Error('Сейчас нельзя перемещать духа.');
   if(!legalMoves(state,seat,figure).includes(move))throw Error('Недопустимый переход.');
-  const next=structuredClone(state),pawn=pawnRef(next,seat,figure),from=pawn.id;
-  next.positions[pawn.seat][pawn.figure]=move;
-  const prev=state.pendingMove;
-  const record={seat,figure,pawnSeat:pawn.seat,pawnFigure:pawn.figure,from:prev?.from??from,move,path:[...(prev?.path??[from]),move],action:null,turnNumber:state.turnNumber};
-  consumeMushroom(next,pawn,move,seat);
+  const next=structuredClone(state),pawn=pawnRef(next,seat,figure);
+  const record=arrivalRecord(state,seat,figure,pawn,move);
+  landPawn(next,pawn,move,record.move,seat);
   if(isWinningMove(state,seat,figure,move)){
     if(next.manualCommit){next.pendingMove=record;next.pendingWinner=seat;next.phase='commit';}
     else{next.last=record;next.status='ended';next.phase='ended';next.winner=seat;next.reason='height';next.pendingMove=null;next.pendingPower=null;}

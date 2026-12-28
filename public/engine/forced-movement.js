@@ -4,6 +4,7 @@ import {DIRS,key,occupiedBy} from './board.js';
 import {pawnController,neutralSeat} from './pawns.js';
 import {isBlockedByEffect,hasImmunity} from './status-effects.js';
 import {consumeMushroom} from './mushrooms.js';
+import {waterArrival} from '../powers/water.js';
 
 export function hexDistance(a,b){
   const [aq,ar]=a.split(',').map(Number),[bq,br]=b.split(',').map(Number);
@@ -42,7 +43,7 @@ export function forcedMovementPlan(state,seat,anchor,mode,range){
       const distance=hexDistance(from,anchor);
       if(distance===0||distance>range)continue;
       const victim={seat:owner,figure,from,controller};
-      const destinations=radialSteps(from,anchor,mode).filter(to=>legalLanding(state,victim,to));
+      const destinations=radialSteps(from,anchor,mode).filter(entry=>legalLanding(state,victim,entry)).map(entry=>({entry,to:waterArrival(state,controller,from,entry,victim)})).filter(d=>d.to!==null);
       if(destinations.length)victims.push({...victim,destinations});
     }
   }
@@ -51,9 +52,9 @@ export function forcedMovementPlan(state,seat,anchor,mode,range){
   function assign(i,used,plan){
     if(i===victims.length){if(plan.length>best.length)best=[...plan];return;}
     const {destinations,...victim}=victims[i];
-    for(const to of destinations){
-      if(used.has(to))continue;
-      used.add(to);plan.push({...victim,to});assign(i+1,used,plan);plan.pop();used.delete(to);
+    for(const {entry,to} of destinations){
+      if(used.has(entry)||used.has(to))continue;
+      used.add(entry);used.add(to);plan.push({...victim,to,...(entry!==to?{entry}:{})});assign(i+1,used,plan);plan.pop();used.delete(entry);used.delete(to);
     }
     assign(i+1,used,plan);
   }
@@ -65,6 +66,9 @@ export function forcedMovementPlan(state,seat,anchor,mode,range){
 export function applyForcedMovement(state,seat,anchor,mode,range){
   const moves=forcedMovementPlan(state,seat,anchor,mode,range);
   for(const move of moves)state.positions[move.seat][move.figure]=move.to;
-  for(const move of moves)consumeMushroom(state,move,move.to,move.controller);
+  for(const move of moves){
+    if(move.entry)consumeMushroom(state,move,move.entry,move.controller);
+    consumeMushroom(state,move,move.to,move.controller);
+  }
   return moves;
 }

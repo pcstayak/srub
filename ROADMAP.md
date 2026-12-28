@@ -1,6 +1,6 @@
 # Srub / Сруб — project roadmap
 
-## Current baseline (v0.9.0)
+## Current baseline (v0.9.1)
 
 - Opponent plaques use the material closest to the patron’s wooden doll; reuse the existing four-material pool, with material-specific ink colors.
 
@@ -17,6 +17,7 @@
 - [x] Organic vertical trunk, expanding crown/root paths; locked node name only, unlocked bestiary hover.
 - [x] Shared or possessed doll cannot win by height; singular patron names.
 - [x] Four more patrons: Rusalka (radial pull), Nochnitsa (radial push), Mara (source-specific active theft / passive borrow), Vodyanoi (persistent paired pools).
+- [x] Paired pools automatically transport on entry; validate both cells, count the crossing as one action.
 - [x] Generalized pawn-level porcini immunity; deeper graph tiers and original cards, avatars, carved dolls and tokens.
 - [ ] Add a future patron that removes persistent water and/or other permanent tile statuses.
 - [ ] Playtest balance of all ten patrons, particularly possession and neutral-pawn interactions.
